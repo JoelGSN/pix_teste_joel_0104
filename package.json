@@ -1,21 +1,22 @@
-{
-  "name": "api_banco_deploy",
-  "version": "1.0.0",
-  "description": "Deploy isolado - recebimento Pix Banco Inter (Pluggy + SQLite)",
-  "main": "src/server.js",
-  "type": "module",
-  "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "check": "node --check src/server.js"
-  },
-  "dependencies": {
-    "cors": "^2.8.6",
-    "dotenv": "^16.5.0",
-    "express": "^5.3.0",
-    "multer": "^2.5.0"
-  },
-  "engines": {
-    "node": ">=22"
-  }
+﻿{
+    "name":  "api_banco_deploy",
+    "version":  "1.0.0",
+    "description":  "Deploy isolado - recebimento Pix Banco Inter (Pluggy + SQLite)",
+    "main":  "src/server.js",
+    "type":  "module",
+    "scripts":  {
+                    "start":  "node src/server.js",
+                    "dev":  "node --watch src/server.js",
+                    "check":  "node --check src/server.js",
+                    "start:clean":  "powershell -NoProfile -Command \"$pids = Get-NetTCPConnection -LocalPort 3001 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique; if ($pids) { $pids | ForEach-Object { Stop-Process -Id $_ -Force } }; Start-Sleep -Milliseconds 400; node src/server.js\""
+                },
+    "dependencies":  {
+                         "cors":  "^2.8.6",
+                         "dotenv":  "^16.5.0",
+                         "express":  "^5.3.0",
+                         "multer":  "^2.5.0"
+                     },
+    "engines":  {
+                    "node":  "\u003e=22"
+                }
 }
