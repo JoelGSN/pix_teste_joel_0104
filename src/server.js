@@ -24,13 +24,29 @@ import { listarChavesPix, criarChavePix, atualizarChavePix, removerChavePix, lis
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const caminhoFrontend = path.join(__dirname, '..', 'frontend');
-const caminhoUploadsBancos = path.join(caminhoFrontend, 'uploads', 'bancos');
-fs.mkdirSync(caminhoUploadsBancos, { recursive: true });
+const ehVercel = process.env.VERCEL === '1';
+// Na Vercel, /var/task e somente leitura. Usamos /tmp para uploads (efemero).
+const caminhoUploadsBancos = ehVercel
+  ? path.join('/tmp', 'api_banco_uploads', 'bancos')
+  : path.join(caminhoFrontend, 'uploads', 'bancos');
+
+function garantirDirUploadsBancos() {
+  try {
+    fs.mkdirSync(caminhoUploadsBancos, { recursive: true });
+  } catch (e) {
+    // Nao derruba o servidor na inicializacao; rotas de upload retornam erro amigavel.
+    console.warn('[uploads] nao foi possivel criar diretorio de uploads:', e?.message || e);
+  }
+}
+garantirDirUploadsBancos();
 
 const LOGO_MIME_EXT = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' };
 const uploadLogoBanco = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, caminhoUploadsBancos),
+    destination: (_req, _file, cb) => {
+      garantirDirUploadsBancos();
+      cb(null, caminhoUploadsBancos);
+    },
     filename: (_req, file, cb) => {
       const ext = LOGO_MIME_EXT[file.mimetype] || '.bin';
       cb(null, `banco-${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`);
@@ -44,6 +60,7 @@ const uploadLogoBanco = multer({
 });
 
 function uploadLogoBancoMiddleware(req, res, next) {
+  garantirDirUploadsBancos();
   uploadLogoBanco.single('logo')(req, res, (err) => {
     if (!err) return next();
     if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ ok: false, error: 'A logo deve ter no máximo 2 MB.' });
@@ -92,7 +109,11 @@ app.use((_req, res, next) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   next();
 });
+// Servir uploads locais e, na Vercel, tambem do /tmp (efemero).
 app.use('/uploads', express.static(path.join(caminhoFrontend, 'uploads'), { dotfiles: 'deny', index: false, setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff') }));
+if (ehVercel) {
+  app.use('/uploads', express.static(path.join('/tmp', 'api_banco_uploads'), { dotfiles: 'deny', index: false, setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff') }));
+}
 app.use(express.static(caminhoFrontend));
 
 app.get(BANCO_INTER_CONFIG.rotas.health, (_req, res) => res.json({ ok: true, banco: BANCO_INTER_CONFIG.banco.codigo, modulo: 'recebimento-pix' }));
