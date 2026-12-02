@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Tela de Login</title>
+  <link rel="stylesheet" href="/css/bancoInter.css" />
+</head>
+<body>
+  <div class="wrap">
+    <h1>Acesso do Proprietário</h1>
+    <p class="sub">Cadastro permitido apenas para o primeiro usuário.</p>
+
+    <div class="grid" style="grid-template-columns:1fr;">
+      <div class="panel">
+        <h3 style="margin:0 0 8px">Entrar</h3>
+        <label for="loginUsuario">Usuário</label>
+        <input id="loginUsuario" type="text" autocomplete="username" placeholder="Entre Com Seu Login" />
+        <label for="loginSenha">Senha</label>
+        <input id="loginSenha" type="password" autocomplete="current-password" placeholder="Entre Com Sua senha" />
+        <button id="btnEntrar">Entrar</button>
+        <div id="statusLogin" class="status"></div>
+
+        <div style="margin-top:12px">
+          <button id="btnMostrarCadastro" class="sec" type="button">Criar usuário</button>
+          <div id="painelCadastro" style="display:none; margin-top:12px">
+            <h3 style="margin:0 0 8px">Criar conta (proprietário)</h3>
+            <p class="sub" style="margin:0 0 8px">Disponível somente se ainda não existir cadastro.</p>
+            <label for="cadUsuario">Usuário</label>
+            <input id="cadUsuario" type="text" autocomplete="username" placeholder="proprietario" />
+            <label for="cadSenha">Senha (mín. 8 caracteres)</label>
+            <input id="cadSenha" type="password" autocomplete="new-password" placeholder="Crie uma senha" />
+            <label for="cadSenha2">Confirmar senha</label>
+            <input id="cadSenha2" type="password" autocomplete="new-password" placeholder="Repita a senha" />
+            <button id="btnCadastrar" class="sec">Cadastrar</button>
+            <div id="statusCadastro" class="status"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/js/bancoInterLogin.js"></script>
+</body>
+</html>

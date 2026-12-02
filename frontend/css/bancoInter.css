@@ -1,0 +1,132 @@
+/*
+  ARQUIVO: frontend/css/bancoInter.css
+  Estilos compartilhados (extrato, recebimento, login). Limpo e simples.
+*/
+
+:root {
+  /* Cores base da interface */
+  --cor-fundo-pagina: #bbc6e9;
+  --cor-fundo-gradiente-inicio: #081022;
+  --cor-fundo-painel: #121a33;
+  --cor-fundo-painel-translucido: rgba(18, 26, 51, 0.92);
+  --cor-fundo-controle: #0d1530;  /*fundo dos inputs*/
+  --cor-fundo-botao-secundario: #223058;
+  --cor-fundo-pill: #18264d;
+
+  /* Cores de texto */
+  --cor-texto-principal: #e8eefc;
+  --cor-texto-secundario: #8ea0c2;
+  --cor-texto-botao-primario: #071225;
+  --cor-texto-pill: #bcd0ff;
+
+  /* Cores de destaque e estado */
+  --cor-destaque: #5aa9ff;
+  --cor-sucesso: #39d98a;
+  --cor-erro: #ff6b6b;
+  --cor-aviso: #ffcc66;
+
+  /* Bordas, sobreposições e neutros */
+  --cor-borda: #60636d;
+  --cor-sobreposicao-modal: rgba(0, 0, 0, 0.55);
+  --cor-sombra-forte: rgba(0, 0, 0, 0.35);
+  --cor-sombra-media: rgba(0, 0, 0, 0.25);
+  --cor-branco: #ffffff; /*borda de logo, fundo de logo, etc*/
+
+  /* Aliases de compatibilidade (usados por JS/HTML inline) */
+  --bg: var(--cor-fundo-pagina);
+  --panel: var(--cor-fundo-painel);
+  --muted: var(--cor-texto-secundario);
+  --text: var(--cor-texto-principal);
+  --accent: var(--cor-destaque);
+  --ok: var(--cor-sucesso);
+  --bad: var(--cor-erro);
+  --warn: var(--cor-aviso);
+  --border: var(--cor-borda);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  background: linear-gradient(180deg, var(--cor-fundo-gradiente-inicio), var(--cor-fundo-pagina));
+  color: var(--cor-texto-principal);
+}
+
+.wrap { max-width: 1200px; margin: 0 auto; padding: 24px; }
+h1 { margin: 0 0 4px; font-size: 28px; }
+p.sub { margin: 0 0 20px; color: var(--cor-texto-secundario); }
+
+.topbar { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom: 12px; }
+.topbar-acoes { display:flex; gap:8px; }
+.btn-topo { width:auto; margin-top:0; white-space:nowrap; }
+
+.grid { display: grid; gap: 16px; grid-template-columns: 360px 1fr; }
+.panel { background: var(--cor-fundo-painel-translucido); border: 1px solid var(--cor-borda); border-radius: 14px; padding: 16px; }
+
+label { display: block; font-size: 12px; color: var(--cor-texto-secundario); margin: 10px 0 4px; }
+input, select, button { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--cor-borda); background: var(--cor-fundo-controle); color: var(--cor-texto-principal); }
+
+button { cursor: pointer; background: var(--cor-destaque); color: var(--cor-texto-botao-primario); font-weight: 700; border: none; margin-top: 12px; }
+button.sec { background: var(--cor-fundo-botao-secundario); color: var(--cor-texto-principal); }
+button:disabled { opacity: 0.6; cursor: wait; }
+
+.link-botao {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 42px; padding: 10px 12px; border-radius: 10px;
+  background: var(--cor-destaque); color: var(--cor-texto-botao-primario); font-weight: 700; text-decoration: none; text-align: center; margin-top: 0;
+  border: 1px solid transparent;
+}
+.link-botao.sec { background: var(--cor-fundo-botao-secundario); color: var(--cor-texto-principal); border-color: var(--cor-borda); }
+.nav-telas .nav-ativo { outline: 2px solid var(--cor-destaque); outline-offset: 1px; }
+
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; }
+.status { margin-top: 12px; font-size: 13px; color: var(--cor-texto-secundario); white-space: pre-wrap; }
+
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 16px; }
+.card { background: var(--cor-fundo-controle); border: 1px solid var(--cor-borda); border-radius: 12px; padding: 14px; }
+.card .name { font-weight: 700; }
+.card .meta { color: var(--cor-texto-secundario); font-size: 12px; margin: 4px 0 8px; }
+.card .bal { font-size: 22px; font-weight: 800; }
+.pos { color: var(--cor-sucesso); }
+.neg { color: var(--cor-erro); }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 10px 8px; border-bottom: 1px solid var(--cor-borda); text-align: left; vertical-align: top; }
+th { color: var(--cor-texto-secundario); font-weight: 600; position: sticky; top: 0; background: var(--cor-fundo-painel); }
+.table-wrap { max-height: 65vh; overflow: auto; border: 1px solid var(--cor-borda); border-radius: 12px; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: var(--cor-fundo-pill); color: var(--cor-texto-pill); }
+.contador { font-size: 13px; color: var(--cor-texto-secundario); margin: 0 0 10px; }
+
+/* Navegação entre telas - mesma métrica em ambas */
+.nav-telas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 16px; }
+.nav-telas .link-botao { min-height: 44px; font-size: 14px; }
+
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .topbar { flex-direction: column; } }
+@media (max-width: 700px) { .nav-telas { grid-template-columns: 1fr; } }
+
+
+.subgrid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media (max-width: 900px) { .subgrid-2 { grid-template-columns:1fr; } }
+
+
+/* Modal de confirmacao de senha */
+.modal-senha-overlay {
+  position: fixed; inset: 0; background: var(--cor-sobreposicao-modal);
+  display: none; align-items: center; justify-content: center;
+  padding: 16px; z-index: 9999;
+}
+.modal-senha {
+  width: 100%; max-width: 420px; background: var(--cor-fundo-painel);
+  border: 1px solid var(--cor-borda); border-radius: 14px; padding: 18px;
+  box-shadow: 0 10px 30px var(--cor-sombra-forte);
+}
+.modal-senha h3 { margin: 0 0 8px; }
+
+.logo-preview-wrap { margin-top: 10px; }
+.logo-preview-img { width: 96px; height: 96px; object-fit: contain; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-branco); padding: 6px; display: block; }
+.topbar-identidade { display:flex; align-items:center; gap:12px; }
+.logo-banco-topo { position:fixed; top:16px; left:16px; width:5cm; height:5cm; object-fit:contain; border-radius:10px; background:var(--cor-branco); padding:6px; border:1px solid var(--cor-borda); display:none; z-index:1200; box-shadow:0 4px 14px var(--cor-sombra-media); }
+.logo-banco-topo.visivel { display:block; }
+.oculto-por-permissao { display: none !important; }

@@ -1,0 +1,141 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Banco Inter - Cadastro</title>
+  <link rel="stylesheet" href="/css/bancoInter.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Cadastro - Banco Inter</h1>
+        <p class="sub">Cadastre e edite Chaves Pix e Bancos/Contas. Tudo salvo no SQLite, sem precisar mexer no código.</p>
+      </div>
+      <div class="topbar-acoes">
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="nav-telas">
+      <a class="link-botao sec" href="/recebimento-pix.html">Recebimento Pix</a>
+      <a class="link-botao nav-ativo" href="/cadastro.html">Cadastro</a>
+    </div>
+
+    <div class="grid" style="grid-template-columns:1fr 1fr; gap:16px;">
+      <div class="panel">
+        <h3 style="margin:0 0 8px">Subdivisão 1 — Cadastro de Chave Pix</h3>
+        <p class="sub" style="margin:0 0 8px">Cadastre, edite ou remova chaves Pix.</p>
+        <input type="hidden" id="chavePixIdEdicao" />
+
+        <label for="pixApelido">Apelido</label>
+        <input id="pixApelido" type="text" maxlength="60" placeholder="Ex.: Celular principal" />
+
+        <label for="pixTipo">Tipo da chave</label>
+        <select id="pixTipo">
+          <option value="EMAIL">E-mail</option>
+          <option value="TELEFONE">Telefone</option>
+          <option value="CPF">CPF</option>
+          <option value="ALEATORIA">Aleatória</option>
+        </select>
+
+        <label for="pixChave">Chave Pix</label>
+        <input id="pixChave" type="text" placeholder="nome@dominio.com" />
+        <div id="pixAjudaFormato" class="sub" style="margin:6px 0 0;font-size:12px">Formato E-mail: <code>nome@dominio.com</code> (sem espaços).</div>
+
+        <div class="row" style="margin-top:10px">
+          <button id="btnSalvarChavePix" type="button">Salvar chave Pix</button>
+          <button id="btnCancelarEdicaoChave" class="sec" type="button">Cancelar edição</button>
+        </div>
+        <div id="statusChavePix" class="status"></div>
+
+        <hr style="border-color:var(--border);margin:16px 0">
+        <h4 style="margin:0 0 8px">Chaves cadastradas</h4>
+        <div class="table-wrap" style="max-height:260px">
+          <table>
+            <thead><tr><th>Apelido</th><th>Tipo</th><th>Chave</th><th>Ações</th></tr></thead>
+            <tbody id="tabelaChavesPix"><tr><td colspan="4" style="color:var(--muted)">Nenhuma chave cadastrada.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 8px">Subdivisão 2 — Cadastro de Banco</h3>
+        <p class="sub" style="margin:0 0 8px">Ao salvar, o sistema resolve/completa automaticamente os dados necessários na Pluggy antes de gravar.</p>
+        <input type="hidden" id="bancoIdEdicao" />
+
+        <label for="bancoNome">Nome do banco</label>
+        <input id="bancoNome" type="text" placeholder="Ex.: Banco Inter" />
+
+        <label for="bancoItemId">Item ID (Pluggy)</label>
+        <input id="bancoItemId" type="text" placeholder="UUID do item/conexão Pluggy" />
+
+        <div class="row">
+          <div>
+            <label for="bancoAgencia">Agência</label>
+            <input id="bancoAgencia" type="text" placeholder="0001" />
+          </div>
+          <div>
+            <label for="bancoConta">Conta</label>
+            <input id="bancoConta" type="text" placeholder="1234567-8" />
+          </div>
+        </div>
+
+        <label for="bancoTipoConta">Tipo de conta</label>
+        <select id="bancoTipoConta">
+          <option value="CHECKING_ACCOUNT">Conta corrente (CHECKING_ACCOUNT)</option>
+          <option value="SAVINGS_ACCOUNT">Poupança (SAVINGS_ACCOUNT)</option>
+        </select>
+
+        <label for="bancoTitular">Nome do titular</label>
+        <input id="bancoTitular" type="text" placeholder="Nome completo do titular" />
+
+        <label for="bancoDocumento">Documento (CPF/CNPJ)</label>
+        <input id="bancoDocumento" type="text" placeholder="Somente números (CPF 11 / CNPJ 14)" />
+        <div id="bancoDocAjuda" class="sub" style="margin:6px 0 0;font-size:12px">Na edição, deixe em branco para manter o documento atual (não exibido por segurança).</div>
+
+        <div class="row">
+          <div>
+            <label for="bancoIspb">ISPB</label>
+            <input id="bancoIspb" type="text" placeholder="00416968" maxlength="8" />
+          </div>
+          <div>
+            <label for="bancoCidade">Cidade recebedor</label>
+            <input id="bancoCidade" type="text" placeholder="SAO PAULO" />
+          </div>
+        </div>
+
+        <label for="bancoLogo">Logo do banco (opcional)</label>
+        <input id="bancoLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+        <div class="sub" style="margin:6px 0 0;font-size:12px">PNG, JPEG, WEBP ou SVG. Máx. 2 MB.</div>
+        <div id="bancoLogoPreviewWrap" class="logo-preview-wrap" style="display:none">
+          <img id="bancoLogoPreview" class="logo-preview-img" alt="Pré-visualização da logo" />
+          <button id="btnRemoverLogoBanco" class="sec" type="button" style="width:auto;margin-top:8px;padding:6px 10px">Remover logo</button>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <button id="btnSalvarBanco" type="button">Salvar banco</button>
+          <button id="btnCancelarEdicaoBanco" class="sec" type="button">Cancelar edição</button>
+        </div>
+        <div id="statusBanco" class="status"></div>
+
+        <hr style="border-color:var(--border);margin:16px 0">
+        <h4 style="margin:0 0 8px">Bancos cadastrados</h4>
+        <div class="table-wrap" style="max-height:260px">
+          <table>
+            <thead><tr><th>Banco</th><th>Ag/Conta</th><th>Titular/Doc</th><th>ISPB/Item</th><th>Ações</th></tr></thead>
+            <tbody id="tabelaBancos"><tr><td colspan="5" style="color:var(--muted)">Nenhum banco cadastrado.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/permissoesUi.js"></script>
+  <script src="/js/senhaModal.js"></script>
+  <script src="/js/bancoInterCadastro.js"></script>
+</body>
+</html>
