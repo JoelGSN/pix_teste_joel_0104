@@ -428,6 +428,19 @@ function statusPagamentoConfirmado(status) {
   return STATUS_PAGAMENTO_CONFIRMADO_PLUGGY.has(normalizarStatusPluggy(status));
 }
 
+function statusCobrancaExpirada(status) {
+  return normalizarStatusPluggy(status) === 'EXPIRED';
+}
+
+export function mapearStatusCobrancaParaExibicao(status, concluidoEm = null) {
+  const s = normalizarStatusPluggy(status);
+  if (statusPagamentoConfirmado(s) || (concluidoEm && !statusCobrancaExpirada(s))) return 'PAGO';
+  if (statusCobrancaExpirada(s)) return 'EXPIRADO';
+  if (STATUS_TERMINAL_NAO_CONFIRMADO_PLUGGY.has(s) || STATUS_ESTORNO_PLUGGY.has(s)) return s ? s : 'CRIADA';
+  if (!s) return 'CRIADA';
+  return 'AGUARDANDO_PAGAMENTO';
+}
+
 function valorMonetarioIgual(a, b) {
   const na = Number(a);
   const nb = Number(b);
@@ -760,9 +773,11 @@ export async function criarCobrancaRecebimentoPixBancoInter({ valor, descricao, 
     concluidoEm,
   });
 
+  const statusExibicao = mapearStatusCobrancaParaExibicao(normalizada.status, concluidoEm);
   return {
     id: normalizada.id,
     status: normalizada.status,
+    statusExibicao,
     linkPagamento: normalizada.linkPagamento,
     qrCodePix: normalizada.qrCodePix,
     pixCopiaECola: normalizada.pixCopiaECola,
@@ -828,6 +843,7 @@ export async function atualizarStatusCobrancaRecebimentoPixBancoInter(idCobranca
   return {
     id: normalizada.id,
     status: normalizada.status,
+    statusExibicao: mapearStatusCobrancaParaExibicao(normalizada.status, concluidoEm),
     linkPagamento: normalizada.linkPagamento,
     qrCodePix: normalizada.qrCodePix,
     pixCopiaECola: normalizada.pixCopiaECola,
@@ -875,15 +891,18 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
       || String(linha.origem_meio_pagamento || '').toUpperCase() === 'LEGADO_LOCAL'
       || payload?.pixCopiaEColaGeradoLocalmente === true;
     let avisoPagamento = null;
-    if (!temQrOuCopiaCola && temLinkOficial) avisoPagamento = 'A Pluggy não retornou QR Code Pix para esta cobrança. Use o link oficial de pagamento da Pluggy.';
-    else if (!temQrOuCopiaCola && !temLinkOficial) avisoPagamento = 'Meio de pagamento indisponível para esta cobrança.';
+    if (!temQrOuCopiaCola && temLinkOficial) avisoPagamento = 'A Pluggy nǜo retornou QR Code Pix para esta cobran��a. Use o link oficial de pagamento da Pluggy.';
+    else if (!temQrOuCopiaCola && !temLinkOficial) avisoPagamento = 'Meio de pagamento indispon��vel para esta cobran��a.';
 
+    const status = linha.status;
+    const concluidoEm = linha.concluido_em || null;
     return {
       id: linha.id,
       recipientId: linha.recipient_id,
       valor: Number(linha.valor),
       descricao: linha.descricao,
-      status: linha.status,
+      status,
+      statusExibicao: mapearStatusCobrancaParaExibicao(status, concluidoEm),
       linkPagamento: linha.link_pagamento,
       qrCodePix,
       pixCopiaECola,
@@ -894,11 +913,10 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
       chavePixUtilizada: linha.chave_pix_id ? { id: linha.chave_pix_id, apelido: linha.chave_pix_apelido, tipo: linha.chave_pix_tipo, chaveMascarada: linha.chave_pix_identificacao } : null,
       criadoEm: linha.criado_em,
       atualizadoEm: linha.atualizado_em,
-      concluidoEm: linha.concluido_em || null,
+      concluidoEm,
     };
   });
 }
-
 /*
   FUNÇÃO: sincronizarStatusCobrancasPendentesPixBancoInter
   - Percorre cobranças salvas; se já concluída, não consulta API.
@@ -941,6 +959,20 @@ export async function gerarCobrancaRecebimentoPixComAtualizacaoInteligente(dados
   const sincronizacao = await sincronizarStatusCobrancasPendentesPixBancoInter();
   const cobranca = await criarCobrancaRecebimentoPixBancoInter(dados);
   return { cobranca, sincronizacao };
+}
+
+export async function obterCobrancaRecebimentoPixPorId(idCobranca) {
+  const id = String(idCobranca || '').trim();
+  if (!id) throw criarErroSeguro('ID da cobran��a de recebimento Pix Ǹ obrigat��rio.', 400);
+  const linha = await get(
+    `SELECT id, recipient_id, valor, descricao, status, link_pagamento, qr_code_pix, pix_copia_e_cola, criado_em, atualizado_em, concluido_em, origem_meio_pagamento, payload_json,
+            banco_id, banco_nome, chave_pix_id, chave_pix_apelido, chave_pix_tipo, chave_pix_identificacao
+     FROM cobrancas_pix WHERE id = ? LIMIT 1`,
+    [id]
+  );
+  if (!linha) throw criarErroSeguro('Cobran��a nǜo encontrada.', 404);
+  const lista = await listarCobrancasRecebimentoPixBancoInter(100);
+  return lista.find((c) => c.id === id) || null;
 }
 
 // Aliases de compatibilidade (nomes antigos) para não quebrar imports existentes.

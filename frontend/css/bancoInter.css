@@ -130,3 +130,13 @@ th { color: var(--cor-texto-secundario); font-weight: 600; position: sticky; top
 .logo-banco-topo { position:fixed; top:16px; left:16px; width:5cm; height:5cm; object-fit:contain; border-radius:10px; background:var(--cor-branco); padding:6px; border:1px solid var(--cor-borda); display:none; z-index:1200; box-shadow:0 4px 14px var(--cor-sombra-media); }
 .logo-banco-topo.visivel { display:block; }
 .oculto-por-permissao { display: none !important; }
+
+/* Spinner/loading QR */
+.spinner-inline { display:inline-block; width:18px; height:18px; border:3px solid rgba(255,255,255,0.25); border-top-color: var(--cor-destaque); border-radius:50%; animation: spinQr .8s linear infinite; vertical-align:middle; margin-right:8px; }
+@keyframes spinQr { to { transform: rotate(360deg); } }
+.status-linha { display:flex; align-items:center; gap:8px; min-height:24px; }
+.badge-status { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; margin-left:6px; }
+.badge-status.aguardando { background:#3a3520; color: var(--cor-aviso); border:1px solid rgba(255,204,102,.35); }
+.badge-status.pago { background:#123524; color: var(--cor-sucesso); border:1px solid rgba(57,217,138,.35); }
+.badge-status.expirado { background:#3a1f24; color: var(--cor-erro); border:1px solid rgba(255,107,107,.35); }
+.badge-status.criada { background: var(--cor-fundo-pill); color: var(--cor-texto-pill); border:1px solid var(--cor-borda); }

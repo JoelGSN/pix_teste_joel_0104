@@ -11,7 +11,7 @@ const CHAVE_SESSAO = 'api_banco_sessao_token';
 const CHAVE_MSG_WHATS = 'api_banco_pix_msg_whatsapp';
 const MSG_PADRAO_WHATS = 'Ola! Segue a cobranca Pix.';
 const formatadorMoedaBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const estadoPix = { cobrancas: [], filtroHistorico: 'todos', ultimaCobranca: null, bancosCadastrados: [] };
+const estadoPix = { cobrancas: [], filtroHistorico: 'todos', ultimaCobranca: null, bancosCadastrados: [], pollingId: null, pollingEmAndamento: false };
 
 function pegarElemento(id) { return document.getElementById(id); }
 function formatarMoeda(v) { return formatadorMoedaBRL.format(Number(v || 0)); }
@@ -20,9 +20,37 @@ function formatarDataHoraBR(iso) {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('pt-BR');
 }
-function statusConcluido(status) {
-  const s = String(status || '').trim().toUpperCase();
-  return ['COMPLETED', 'PAID', 'CONCLUIDA', 'CONCLUIDO', 'SETTLED', 'RECEIVED'].includes(s);
+function statusNormalizado(status) { return String(status || '').trim().toUpperCase(); }
+function statusPago(status, concluidoEm) {
+  const s = statusNormalizado(status);
+  return s === 'COMPLETED' || s === 'PAID' || s === 'CONCLUIDA' || s === 'CONCLUIDO' || Boolean(concluidoEm);
+}
+function statusExpirado(status) { return statusNormalizado(status) === 'EXPIRED'; }
+function statusExibicao(status, concluidoEm) {
+  if (statusPago(status, concluidoEm) && !statusExpirado(status)) return 'Pago';
+  if (statusExpirado(status)) return 'Expirado';
+  const s = statusNormalizado(status);
+  if (!s || s === 'CREATED' || s === 'PENDING' || s === 'WAITING') return 'Aguardando pagamento';
+  return s;
+}
+function statusConcluido(status, concluidoEm) {
+  const s = statusNormalizado(status);
+  if (statusExpirado(s)) return true;
+  if (statusPago(s, concluidoEm)) return true;
+  return ['ERROR', 'CANCELED', 'REFUNDED', 'REFUND_IN_PROGRESS', 'REFUND_ERROR'].includes(s);
+}
+function badgeStatusHtml(status, concluidoEm) {
+  const ex = statusExibicao(status, concluidoEm);
+  const cls = ex === 'Pago' ? 'pago' : ex === 'Expirado' ? 'expirado' : ex === 'Aguardando pagamento' ? 'aguardando' : 'criada';
+  return `<span class="badge-status ${cls}">${ex}</span>`;
+}
+function setStatusPix(msg, { erro = false, loading = false } = {}) {
+  const wrap = pegarElemento('statusPix');
+  const txt = pegarElemento('statusPixTexto');
+  const sp = pegarElemento('spinnerGerarQr');
+  if (txt) txt.textContent = msg || '';
+  if (wrap) wrap.style.color = erro ? 'var(--bad)' : 'var(--muted)';
+  if (sp) sp.style.display = loading ? 'inline-block' : 'none';
 }
 
 function getSessaoToken() { return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
@@ -47,7 +75,7 @@ function ocultarPorId(id){ const n=pegarElemento(id); if(n) n.classList.add('ocu
 function aplicarPermissoesNaTela() {
   if (!temFlag('flag_recebimento')) {
     ['botaoCriarCobrancaPix','botaoFecharQr','botaoRegistrarRecebedorPix','botaoAlternarHistorico','btnBaixarQrWhats','btnCopiarQrWhats','btnCopiarMensagemWhats','btnEnviarWhats','btnCopiarCopiaColaUltimo','btnCopiarLinkUltimo'].forEach(ocultarPorId);
-    const st = pegarElemento('statusPix'); if (st) { st.style.color='var(--bad)'; st.textContent='Voce nao tem permissao para acoes de recebimento Pix neste perfil.'; }
+    setStatusPix('Voce nao tem permissao para acoes de recebimento Pix neste perfil.', { erro: true });
   }
 }
 
@@ -248,10 +276,16 @@ function enviarWhatsApp() {
   if (status) { status.style.color='var(--muted)'; status.textContent='WhatsApp aberto em nova aba. Se necessario, anexe o QR Code baixado.'; }
 }
 
+function pararPollingStatusPix() {
+  if (estadoPix.pollingId) { clearInterval(estadoPix.pollingId); estadoPix.pollingId = null; }
+  estadoPix.pollingEmAndamento = false;
+}
+
 function limparQrCodeTela() {
+  pararPollingStatusPix();
   estadoPix.ultimaCobranca = null;
   const area = pegarElemento('areaUltimoQrPix');
-  if (area) { area.style.display = 'none'; area.dataset.copia = ''; area.dataset.link = ''; }
+  if (area) { area.style.display = 'none'; area.dataset.copia = ''; area.dataset.link = ''; area.dataset.cobrancaId = ''; }
   pegarElemento('ultimoQrMetaPix').innerHTML = '';
   const uso = pegarElemento('ultimoQrUsoCadastro'); if (uso) uso.innerHTML = '';
   pegarElemento('ultimoQrVisualPix').innerHTML = '';
@@ -273,7 +307,7 @@ function renderizarUltimoQrCode(cobranca) {
   const aviso = String(cobranca.avisoPagamento || '').trim();
   const legado = Boolean(cobranca.legadoNaoOficial || cobranca.meioPagamentoOficial === 'LEGADO_NAO_OFICIAL');
 
-  pegarElemento('ultimoQrMetaPix').innerHTML = `<strong>ID:</strong> ${cobranca.id || '-'} | <strong>Valor:</strong> ${formatarMoeda(cobranca.valor)} | <strong>Status:</strong> ${cobranca.status || '-'}<br><strong>Descrição:</strong> ${cobranca.descricao || '-'}`;
+  pegarElemento('ultimoQrMetaPix').innerHTML = `<strong>ID:</strong>  | <strong>Valor:</strong>  | <strong>Status:</strong>  <br><strong>Descri\u00e7\u00e3o:</strong> `;
   const banco = cobranca.bancoUtilizado || {};
   const chave = cobranca.chavePixUtilizada || {};
   const uso = pegarElemento('ultimoQrUsoCadastro');
@@ -306,6 +340,7 @@ function renderizarUltimoQrCode(cobranca) {
 
   area.dataset.copia = copiaECola || qrCodePix;
   area.dataset.link = link;
+  area.dataset.cobrancaId = String(cobranca.id || '');
   area.style.display = 'block';
   pegarElemento('ultimoQrVazio').style.display = 'none';
   atualizarPreviewWhats();
@@ -313,8 +348,8 @@ function renderizarUltimoQrCode(cobranca) {
 
 function obterCobrancasFiltradas() {
   const lista = Array.isArray(estadoPix.cobrancas) ? estadoPix.cobrancas : [];
-  if (estadoPix.filtroHistorico === 'nao_concluidos') return lista.filter(c => !statusConcluido(c.status) && !c.concluidoEm);
-  if (estadoPix.filtroHistorico === 'finalizados') return lista.filter(c => statusConcluido(c.status) || c.concluidoEm);
+  if (estadoPix.filtroHistorico === 'nao_concluidos') return lista.filter(c => !statusConcluido(c.statusExibicao || c.status, c.concluidoEm));
+  if (estadoPix.filtroHistorico === 'finalizados') return lista.filter(c => statusConcluido(c.statusExibicao || c.status, c.concluidoEm));
   return lista;
 }
 
@@ -322,18 +357,27 @@ function renderizarHistorico() {
   const tbody = pegarElemento('tabelaHistoricoPix');
   const lista = obterCobrancasFiltradas();
   if (!lista.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">Nenhum registro.</td></tr>'; return; }
-  tbody.innerHTML = lista.map(c => `<tr><td style="font-size:11px;word-break:break-all">${c.id || '-'}</td><td>${formatarDataHoraBR(c.criadoEm)}</td><td>${c.status || '-'}</td><td>${formatarMoeda(c.valor)}</td><td>${c.concluidoEm ? formatarDataHoraBR(c.concluidoEm) : '-'}</td></tr>`).join('');
+  tbody.innerHTML = lista.map(c => `<tr><td style="font-size:11px;word-break:break-all">${c.id || '-'}</td><td>${formatarDataHoraBR(c.criadoEm)}</td><td>${statusExibicao(c.statusExibicao || c.status, c.concluidoEm)} ${badgeStatusHtml(c.statusExibicao || c.status, c.concluidoEm)}</td><td>${formatarMoeda(c.valor)}</td><td>${c.concluidoEm ? formatarDataHoraBR(c.concluidoEm) : '-'}</td></tr>`).join('');
 }
 
-async function carregarCobrancasPix({ silencioso = false } = {}) {
-  const status = pegarElemento('statusPix');
+async function carregarCobrancasPix({ silencioso = false, sincronizar = false } = {}) {
   try {
-    const r = await chamarApi('/api/pix/cobrancas?limite=20');
+    const qs = new URLSearchParams({ limite: '20' });
+    if (sincronizar) qs.set('sincronizar', '1');
+    const r = await chamarApi(`/api/pix/cobrancas?${qs.toString()}`);
     estadoPix.cobrancas = Array.isArray(r.cobrancas) ? r.cobrancas : [];
     renderizarHistorico();
+    const atual = estadoPix.ultimaCobranca;
+    if (atual?.id) {
+      const encontrada = estadoPix.cobrancas.find((c) => c.id === atual.id);
+      if (encontrada) {
+        estadoPix.ultimaCobranca = { ...atual, ...encontrada };
+        renderizarUltimoQrCode(estadoPix.ultimaCobranca);
+      }
+    }
     return estadoPix.cobrancas;
   } catch (e) {
-    if (!silencioso && status) status.textContent = `Erro ao carregar cobranças: ${e.message}`;
+    if (!silencioso) setStatusPix(`Erro ao carregar cobran\u00e7as: ${e.message}`, { erro: true });
     return [];
   }
 }
@@ -383,25 +427,53 @@ async function carregarCadastrosParaQr() {
   }
 }
 
+async function consultarStatusCobrancaAtual({ silencioso = true } = {}) {
+  const atual = estadoPix.ultimaCobranca;
+  if (!atual?.id || estadoPix.pollingEmAndamento) return;
+  estadoPix.pollingEmAndamento = true;
+  try {
+    const r = await chamarApi(`/api/pix/cobrancas/${encodeURIComponent(atual.id)}?consultar=1`);
+    const cobranca = r.cobranca || null;
+    if (!cobranca) return;
+    estadoPix.ultimaCobranca = { ...estadoPix.ultimaCobranca, ...cobranca };
+    renderizarUltimoQrCode(estadoPix.ultimaCobranca);
+    await carregarCobrancasPix({ silencioso: true });
+    const ex = statusExibicao(estadoPix.ultimaCobranca.statusExibicao || estadoPix.ultimaCobranca.status, estadoPix.ultimaCobranca.concluidoEm);
+    if (ex === 'Pago') { setStatusPix('Pagamento confirmado (Pago).'); pararPollingStatusPix(); }
+    else if (ex === 'Expirado') { setStatusPix('Cobranca expirada.', { erro: true }); pararPollingStatusPix(); }
+    else if (!silencioso) setStatusPix(`Aguardando pagamento... Status: ${ex}`);
+  } catch (e) {
+    if (!silencioso) setStatusPix(`Erro ao consultar status: ${e.message}`, { erro: true });
+  } finally {
+    estadoPix.pollingEmAndamento = false;
+  }
+}
+
+function iniciarPollingStatusPix() {
+  pararPollingStatusPix();
+  if (!estadoPix.ultimaCobranca?.id) return;
+  estadoPix.pollingId = setInterval(() => { void consultarStatusCobrancaAtual({ silencioso: true }); }, 5000);
+}
+
 async function criarCobrancaPix() {
-  const status = pegarElemento('statusPix');
+  const btn = pegarElemento('botaoCriarCobrancaPix');
   const valor = Number(pegarElemento('pixValor').value);
   const descricao = (pegarElemento('pixDescricao').value || '').trim();
   const bancoId = (pegarElemento('selectBancoQr')?.value || '').trim();
   const chavePixId = (pegarElemento('selectChavePixQr')?.value || '').trim();
-  if (!bancoId) { status.textContent = 'Selecione um banco cadastrado para gerar o QR Code.'; status.style.color='var(--bad)'; return; }
-  if (!chavePixId) { status.textContent = 'Selecione uma chave Pix cadastrada para gerar o QR Code.'; status.style.color='var(--bad)'; return; }
-  if (!Number.isFinite(valor) || valor <= 0) { status.textContent = 'Informe um valor valido maior que zero.'; status.style.color='var(--bad)'; return; }
+  if (!bancoId) { setStatusPix('Selecione um banco cadastrado para gerar o QR Code.', { erro: true }); return; }
+  if (!chavePixId) { setStatusPix('Selecione uma chave Pix cadastrada para gerar o QR Code.', { erro: true }); return; }
+  if (!Number.isFinite(valor) || valor <= 0) { setStatusPix('Informe um valor valido maior que zero.', { erro: true }); return; }
 
   const senha = await window.pedirSenhaModal({
     titulo: 'Confirmar geracao de QR Code',
     descricao: 'Digite sua senha para gerar a cobranca Pix.',
     textoConfirmar: 'Gerar QR Code'
   });
-  if (!senha) { status.style.color='var(--muted)'; status.textContent = 'Geracao cancelada. A senha nao foi informada.'; return; }
+  if (!senha) { setStatusPix('Geracao cancelada. A senha nao foi informada.'); return; }
 
-  status.style.color='var(--muted)';
-  status.textContent = 'Confirmando senha e gerando cobranca...';
+  if (btn) btn.disabled = true;
+  setStatusPix('Gerando QR Code...', { loading: true });
   try {
     const r = await chamarApi('/api/pix/cobrancas', {
       method: 'POST',
@@ -410,11 +482,14 @@ async function criarCobrancaPix() {
     const cobranca = r.cobranca || {};
     renderizarUltimoQrCode(cobranca);
     await carregarCobrancasPix({ silencioso: true });
-    if (cobranca.id) renderizarUltimoQrCode(cobranca);
-    status.textContent = `Cobranca criada. Status: ${cobranca.status || '-'}${cobranca.avisoPagamento ? ' ' + cobranca.avisoPagamento : ''}`;
+    if (cobranca.id) renderizarUltimoQrCode({ ...estadoPix.ultimaCobranca, ...cobranca });
+    const ex = statusExibicao(estadoPix.ultimaCobranca?.statusExibicao || cobranca.status, estadoPix.ultimaCobranca?.concluidoEm || cobranca.concluidoEm);
+    setStatusPix(`Cobranca criada. Status: ${ex}${cobranca.avisoPagamento ? ' ' + cobranca.avisoPagamento : ''}`);
+    if (!statusConcluido(estadoPix.ultimaCobranca?.statusExibicao || cobranca.status, estadoPix.ultimaCobranca?.concluidoEm || cobranca.concluidoEm)) iniciarPollingStatusPix();
   } catch (e) {
-    status.style.color='var(--bad)';
-    status.textContent = `Erro ao gerar QR Code: ${e.message}`;
+    setStatusPix(`Erro ao gerar QR Code: ${e.message}`, { erro: true });
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -430,7 +505,7 @@ async function registrarOuObterRecebedorPix() {
 function alternarHistorico() {
   const p = pegarElemento('painelHistoricoPix');
   const abrir = p.style.display === 'none';
-  if (abrir) { renderizarHistorico(); p.style.display = 'block'; }
+  if (abrir) { void carregarCobrancasPix({ silencioso: true, sincronizar: true }).then(() => { renderizarHistorico(); p.style.display = 'block'; }); }
   else p.style.display = 'none';
 }
 
@@ -442,11 +517,12 @@ function definirFiltroHistorico(filtro) {
 }
 
 async function hardRefreshSeguro() {
+  pararPollingStatusPix();
   limparQrCodeTela();
   estadoPix.cobrancas = [];
   estadoPix.filtroHistorico = 'todos';
   ['pixValor','pixDescricao'].forEach(id => { const n=pegarElemento(id); if(n) n.value=''; });
-  pegarElemento('statusPix').textContent = 'Limpando dados da tela...';
+  setStatusPix('Limpando dados da tela...');
   pegarElemento('statusRecebedor').textContent = '';
   pegarElemento('painelHistoricoPix').style.display = 'none';
   renderizarHistorico();
@@ -477,7 +553,7 @@ async function garantirAutenticacao() {
 
 function configurarEventos() {
   pegarElemento('botaoCriarCobrancaPix').addEventListener('click', criarCobrancaPix);
-  pegarElemento('botaoFecharQr').addEventListener('click', () => { limparQrCodeTela(); pegarElemento('statusPix').textContent = 'QR Code fechado e limpo.'; });
+  pegarElemento('botaoFecharQr').addEventListener('click', () => { limparQrCodeTela(); setStatusPix('QR Code fechado e limpo.'); });
   pegarElemento('botaoRegistrarRecebedorPix').addEventListener('click', registrarOuObterRecebedorPix);
   pegarElemento('botaoAlternarHistorico').addEventListener('click', alternarHistorico);
   pegarElemento('filtroHistoricoTodos').addEventListener('click', () => definirFiltroHistorico('todos'));
@@ -509,5 +585,10 @@ function configurarEventos() {
   if (msgPadrao) msgPadrao.value = obterMensagemPadraoWhats();
   atualizarPreviewWhats();
   await carregarCadastrosParaQr();
-  if (temFlag('flag_recebimento')) await carregarCobrancasPix({ silencioso: true });
+  if (temFlag('flag_recebimento')) await carregarCobrancasPix({ silencioso: true, sincronizar: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && estadoPix.ultimaCobranca?.id && !statusConcluido(estadoPix.ultimaCobranca.statusExibicao || estadoPix.ultimaCobranca.status, estadoPix.ultimaCobranca.concluidoEm)) {
+      void consultarStatusCobrancaAtual({ silencioso: true });
+    }
+  });
 })();

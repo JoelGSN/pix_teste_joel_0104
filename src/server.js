@@ -18,7 +18,7 @@ import { obterCredenciaisPluggy } from './config/bancoInterConfig.js';
 import { autenticarSessao } from './middleware/autenticarSessao.js';
 import { exigirFlag, exigirQualquerFlag } from './middleware/autorizarFlag.js';
 import { obterStatusCadastroProprietario, cadastrarProprietario, loginProprietario, revogarSessao, extrairTokenSessao, validarSessaoPorToken, confirmarSenhaUsuario, extrairIp } from './auth.js';
-import { obterOuCriarRecebedorPixBancoInter, atualizarStatusCobrancaRecebimentoPixBancoInter, listarCobrancasRecebimentoPixBancoInter, gerarCobrancaRecebimentoPixComAtualizacaoInteligente } from './bancoInterPix.js';
+import { obterOuCriarRecebedorPixBancoInter, atualizarStatusCobrancaRecebimentoPixBancoInter, listarCobrancasRecebimentoPixBancoInter, gerarCobrancaRecebimentoPixComAtualizacaoInteligente, obterCobrancaRecebimentoPixPorId } from './bancoInterPix.js';
 import { listarChavesPix, criarChavePix, atualizarChavePix, removerChavePix, listarBancosCadastrados, criarBancoCadastrado, atualizarBancoCadastrado, removerBancoCadastrado, obterBancoCadastradoPorId } from './cadastrosPixBancos.js';
 import { importarSqliteDeBuffer } from './importacaoBancoSqlite.js';
 
@@ -291,10 +291,28 @@ app.post(BANCO_INTER_CONFIG.rotas.pixCobrancas, exigirFlag('recebimento'), async
   } catch (e) { next(e); }
 });
 app.get(BANCO_INTER_CONFIG.rotas.pixCobrancas, exigirFlag('recebimento'), async (req, res, next) => {
-  try { res.json({ ok: true, cobrancas: await listarCobrancasRecebimentoPixBancoInter(req.query?.limite ?? req.query?.limit ?? 20) }); } catch (e) { next(e); }
+  try {
+    const sincronizar = String(req.query?.sincronizar ?? '0').trim() === '1';
+    if (sincronizar) {
+      const { sincronizarStatusCobrancasPendentesPixBancoInter } = await import('./bancoInterPix.js');
+      await sincronizarStatusCobrancasPendentesPixBancoInter();
+    }
+    res.json({ ok: true, cobrancas: await listarCobrancasRecebimentoPixBancoInter(req.query?.limite ?? req.query?.limit ?? 20) });
+  } catch (e) { next(e); }
 });
 app.post(BANCO_INTER_CONFIG.rotas.pixCobrancaAtualizar, exigirFlag('recebimento'), async (req, res, next) => {
   try { res.json({ ok: true, cobranca: await atualizarStatusCobrancaRecebimentoPixBancoInter(req.params.id) }); } catch (e) { next(e); }
+});
+
+app.get('/api/pix/cobrancas/:id', exigirFlag('recebimento'), async (req, res, next) => {
+  try {
+    const consultar = String(req.query?.consultar ?? '0').trim() === '1';
+    const id = String(req.params.id || '').trim();
+    const cobranca = consultar
+      ? await atualizarStatusCobrancaRecebimentoPixBancoInter(id)
+      : await obterCobrancaRecebimentoPixPorId(id);
+    res.json({ ok: true, cobranca });
+  } catch (e) { next(e); }
 });
 
 // Importacao de banco SQLite -> destino atual (Turso/SQLite). SOMENTE PROPRIETARIO.
