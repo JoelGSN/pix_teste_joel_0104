@@ -11,7 +11,7 @@ const CHAVE_SESSAO = 'api_banco_sessao_token';
 const CHAVE_MSG_WHATS = 'api_banco_pix_msg_whatsapp';
 const MSG_PADRAO_WHATS = 'Ola! Segue a cobranca Pix.';
 const formatadorMoedaBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const estadoPix = { cobrancas: [], filtroHistorico: 'todos', ultimaCobranca: null, bancosCadastrados: [], pollingId: null, pollingEmAndamento: false };
+const estadoPix = { cobrancas: [], filtroHistorico: 'todos', ultimaCobranca: null, bancosCadastrados: [], pollingId: null, pollingEmAndamento: false, erroHistorico: null, avisoSincronizacao: null };
 
 function pegarElemento(id) { return document.getElementById(id); }
 function formatarMoeda(v) { return formatadorMoedaBRL.format(Number(v || 0)); }
@@ -402,16 +402,25 @@ function obterCobrancasFiltradas() {
 function renderizarHistorico() {
   const tbody = pegarElemento('tabelaHistoricoPix');
   const lista = obterCobrancasFiltradas();
+  if (estadoPix.erroHistorico) {
+    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--bad)">${estadoPix.erroHistorico}</td></tr>`;
+    return;
+  }
+  if (estadoPix.avisoSincronizacao) {
+    setStatusPix(estadoPix.avisoSincronizacao, { erro: false });
+  }
   if (!lista.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">Nenhum registro.</td></tr>'; return; }
   tbody.innerHTML = lista.map(c => `<tr><td style="font-size:11px;word-break:break-all">${c.id || '-'}</td><td>${formatarDataHoraBR(c.criadoEm)}</td><td>${statusExibicao(c.statusExibicao || c.status, c.concluidoEm)} ${badgeStatusHtml(c.statusExibicao || c.status, c.concluidoEm)}</td><td>${formatarMoeda(c.valor)}</td><td>${c.concluidoEm ? formatarDataHoraBR(c.concluidoEm) : '-'}</td></tr>`).join('');
 }
 
-async function carregarCobrancasPix({ silencioso = false, sincronizar = false } = {}) {
+async function carregarCobrancasPix({ silencioso = false, sincronizar = false, origemHistorico = false } = {}) {
   try {
     const qs = new URLSearchParams({ limite: '20' });
     if (sincronizar) qs.set('sincronizar', '1');
     const r = await chamarApi(`/api/pix/cobrancas?${qs.toString()}`);
     estadoPix.cobrancas = Array.isArray(r.cobrancas) ? r.cobrancas : [];
+    estadoPix.erroHistorico = null;
+    estadoPix.avisoSincronizacao = String(r.avisoSincronizacao || '').trim() || null;
     renderizarHistorico();
     const atual = estadoPix.ultimaCobranca;
     if (atual?.id) {
@@ -423,7 +432,15 @@ async function carregarCobrancasPix({ silencioso = false, sincronizar = false } 
     }
     return estadoPix.cobrancas;
   } catch (e) {
-    if (!silencioso) setStatusPix(`Erro ao carregar cobran\u00e7as: ${e.message}`, { erro: true });
+    const msg = `Erro ao carregar historico de cobrancas: ${e.message}`;
+    if (origemHistorico) {
+      estadoPix.erroHistorico = msg;
+      estadoPix.avisoSincronizacao = null;
+      renderizarHistorico();
+      setStatusPix(msg, { erro: true });
+    } else if (!silencioso) {
+      setStatusPix(msg, { erro: true });
+    }
     return [];
   }
 }
@@ -557,8 +574,13 @@ async function registrarOuObterRecebedorPix() {
 function alternarHistorico() {
   const p = pegarElemento('painelHistoricoPix');
   const abrir = p.style.display === 'none';
-  if (abrir) { void carregarCobrancasPix({ silencioso: true, sincronizar: true }).then(() => { renderizarHistorico(); p.style.display = 'block'; }); }
-  else p.style.display = 'none';
+  if (abrir) {
+    setStatusPix('Carregando historico de cobrancas...');
+    void carregarCobrancasPix({ silencioso: false, sincronizar: true, origemHistorico: true }).then(() => {
+      renderizarHistorico();
+      p.style.display = 'block';
+    });
+  } else p.style.display = 'none';
 }
 
 function definirFiltroHistorico(filtro) {
