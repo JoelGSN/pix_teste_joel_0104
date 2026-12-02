@@ -1,6 +1,10 @@
 ﻿/*
   db.js - SQLite via node:sqlite (compatível com Vercel serverless, sem binário nativo).
   Mantém API: initDb, closeDb, run, get, all, dbPath.
+
+  IMPORTANTE (Vercel): em serverless, /tmp é efêmero. Se não houver banco externo,
+  usuário/sessão podem sumir entre invocações. Estrutura preparada para migrar com
+  DATABASE_URL/DATABASE_PROVIDER (Turso/libSQL ou Postgres) em evolução futura.
 */
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
@@ -9,11 +13,22 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ehVercel = process.env.VERCEL === '1';
+const databaseUrl = String(process.env.DATABASE_URL || '').trim();
+const databaseProvider = String(process.env.DATABASE_PROVIDER || '').trim().toLowerCase();
+
+// Hoje o driver efetivo ainda e SQLite. DATABASE_URL fica reservado para a migracao
+// (Turso/libSQL ou Postgres) sem mudar o contrato de initDb/run/get/all.
+if (databaseUrl) {
+  console.warn('[db] DATABASE_URL detectada, mas este build ainda usa SQLite local. Migre db.js para provider externo para persistencia real na Vercel.');
+}
+
 const dbDir = ehVercel ? path.join('/tmp', 'api_banco_db') : path.resolve(__dirname, '../database');
 const dbPath = path.join(dbDir, 'banco.sqlite');
 
 fs.mkdirSync(dbDir, { recursive: true });
-if (ehVercel) console.warn('[db] VERCEL=1: usando SQLite efemero em /tmp. Migre para banco externo persistente.');
+if (ehVercel && !databaseUrl) {
+  console.warn('[db] VERCEL=1 sem DATABASE_URL: SQLite em /tmp e efemero; login/sessao podem sumir entre instancias.');
+}
 
 const raw = new DatabaseSync(dbPath);
 
@@ -191,3 +206,4 @@ export async function closeDb() {
 }
 
 export { run, get, all, dbPath };
+

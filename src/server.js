@@ -116,14 +116,23 @@ if (ehVercel) {
 }
 app.use(express.static(caminhoFrontend));
 
-app.get(BANCO_INTER_CONFIG.rotas.health, (_req, res) => res.json({ ok: true, banco: BANCO_INTER_CONFIG.banco.codigo, modulo: 'recebimento-pix' }));
+const avisoPersistenciaVercel = (ehVercel && !String(process.env.DATABASE_URL || '').trim())
+  ? 'Vercel sem DATABASE_URL: SQLite em /tmp e efemero. Login/usuarios podem sumir entre requisicoes.'
+  : null;
+
+app.get(BANCO_INTER_CONFIG.rotas.health, (_req, res) => res.json({
+  ok: true,
+  banco: BANCO_INTER_CONFIG.banco.codigo,
+  modulo: 'recebimento-pix',
+  persistencia: String(process.env.DATABASE_URL || '').trim() ? 'database_url_configurada' : (ehVercel ? 'sqlite_tmp_efemero' : 'sqlite_local'),
+}));
 
 app.get('/api/auth/status', async (req, res, next) => {
   try {
     const status = await obterStatusCadastroProprietario();
     const token = extrairTokenSessao(req);
     const sessaoValida = token ? Boolean(await validarSessaoPorToken(token)) : false;
-    res.json({ ok: true, ...status, sessaoValida });
+    res.json({ ok: true, ...status, sessaoValida, ...(avisoPersistenciaVercel ? { avisoPersistencia: avisoPersistenciaVercel } : {}) });
   } catch (erro) { next(erro); }
 });
 app.post('/api/auth/cadastro', async (req, res, next) => {

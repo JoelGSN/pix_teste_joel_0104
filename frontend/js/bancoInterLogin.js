@@ -20,6 +20,8 @@ function setPainelCadastroVisivel(visivel) {
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  const token = sessionStorage.getItem(CHAVE_SESSAO) || '';
+  if (token) headers['x-session-token'] = token;
   const resp = await fetch(path, { ...options, headers });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(data.error || 'Erro na requisição.');
@@ -30,8 +32,11 @@ async function carregarStatus() {
   try {
     const s = await api('/api/auth/status');
     if (s.sessaoValida) {
-    window.location.replace('/recebimento-pix.html');
+      window.location.replace('/recebimento-pix.html');
       return;
+    }
+    if (s.avisoPersistencia) {
+      setStatus('statusCadastro', s.avisoPersistencia, true);
     }
     if (!s.cadastroPermitido) {
       const btnCad = el('btnCadastrar');
