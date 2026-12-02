@@ -1,4 +1,4 @@
-﻿/*
+/*
   api_banco_deploy - servidor focado em recebimento Pix.
   Inclui: auth/sessao, cadastros (chaves/bancos), recebimento Pix, webhook.
 */
@@ -20,6 +20,7 @@ import { exigirFlag, exigirQualquerFlag } from './middleware/autorizarFlag.js';
 import { obterStatusCadastroProprietario, cadastrarProprietario, loginProprietario, revogarSessao, extrairTokenSessao, validarSessaoPorToken, confirmarSenhaUsuario, extrairIp } from './auth.js';
 import { obterOuCriarRecebedorPixBancoInter, atualizarStatusCobrancaRecebimentoPixBancoInter, listarCobrancasRecebimentoPixBancoInter, gerarCobrancaRecebimentoPixComAtualizacaoInteligente } from './bancoInterPix.js';
 import { listarChavesPix, criarChavePix, atualizarChavePix, removerChavePix, listarBancosCadastrados, criarBancoCadastrado, atualizarBancoCadastrado, removerBancoCadastrado, obterBancoCadastradoPorId } from './cadastrosPixBancos.js';
+import { importarSqliteDeBuffer } from './importacaoBancoSqlite.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -59,15 +60,40 @@ const uploadLogoBanco = multer({
   },
 });
 
+const uploadImportacaoDb = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 100 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const nome = String(file.originalname || '').toLowerCase();
+    if (nome.endsWith('.sqlite') || nome.endsWith('.db') || file.mimetype === 'application/octet-stream' || file.mimetype === 'application/x-sqlite3') return cb(null, true);
+    return cb(Object.assign(new Error('Arquivo invalido. Envie um .sqlite/.db.'), { status: 400 }));
+  },
+});
 function uploadLogoBancoMiddleware(req, res, next) {
   garantirDirUploadsBancos();
   uploadLogoBanco.single('logo')(req, res, (err) => {
     if (!err) return next();
-    if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ ok: false, error: 'A logo deve ter no mÃ¡ximo 2 MB.' });
+    if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ ok: false, error: 'A logo deve ter no mǭximo 2 MB.' });
     return next(err);
   });
 }
 
+function exigirProprietario(req, res, next) {
+  const u = req.usuarioAutenticado;
+  if (!u) return res.status(401).json({ ok: false, error: 'Autenticacao necessaria.' });
+  if (String(u.perfil) !== 'PROPRIETARIO') {
+    return res.status(403).json({ ok: false, error: 'Acesso restrito ao proprietario.', codigo: 'APENAS_PROPRIETARIO' });
+  }
+  return next();
+}
+
+function uploadImportacaoDbMiddleware(req, res, next) {
+  uploadImportacaoDb.single('arquivoSqlite')(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ ok: false, error: 'Arquivo SQLite excede o limite permitido.' });
+    return next(err);
+  });
+}
 function removerArquivoLogo(relPath) {
   const rel = String(relPath || '').trim();
   if (!rel.startsWith('/uploads/bancos/')) return;
@@ -271,6 +297,20 @@ app.post(BANCO_INTER_CONFIG.rotas.pixCobrancaAtualizar, exigirFlag('recebimento'
   try { res.json({ ok: true, cobranca: await atualizarStatusCobrancaRecebimentoPixBancoInter(req.params.id) }); } catch (e) { next(e); }
 });
 
+// Importacao de banco SQLite -> destino atual (Turso/SQLite). SOMENTE PROPRIETARIO.
+app.post('/api/admin/importar-banco-sqlite', exigirProprietario, uploadImportacaoDbMiddleware, async (req, res, next) => {
+  try {
+    const senhaConfirmacao = String(req.body?.senhaConfirmacao || req.headers['x-confirm-password'] || '');
+    if (!senhaConfirmacao) return res.status(400).json({ ok: false, error: 'Confirme sua senha para importar o banco.' });
+    await confirmarSenhaUsuario(req.usuarioAutenticado.id, senhaConfirmacao);
+    if (!req.file?.buffer) return res.status(400).json({ ok: false, error: 'Selecione um arquivo .sqlite para importar.' });
+
+    const resumo = await importarSqliteDeBuffer(req.file.buffer, req.file.originalname || 'import.sqlite');
+            try { await (await import('./auditoria.js')).registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'IMPORTACAO_BANCO_SQLITE', detalhe: `provider=${resumo.providerDestino};importadas=${resumo.totalImportadas};ignoradas=${resumo.totalIgnoradas}` }); } catch {}
+    res.json({ ok: true, resumo });
+  } catch (e) { next(e); }
+});
+
 // Erro central
 app.use((erro, _req, res, _next) => {
   const statusBruto = erro?.status ?? erro?.code ?? erro?.response?.statusCode ?? erro?.statusCode;
@@ -312,6 +352,12 @@ if (ehExecucaoDireta && !rodandoNaVercel) {
   process.on('SIGINT', () => { void encerrarServidor('SIGINT'); });
   process.on('SIGTERM', () => { void encerrarServidor('SIGTERM'); });
 }
+
+
+
+
+
+
 
 
 

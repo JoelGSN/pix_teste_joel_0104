@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
@@ -12,7 +12,7 @@
     <div class="topbar">
       <div>
         <h1>Cadastro - Banco Inter</h1>
-        <p class="sub">Cadastre e edite Chaves Pix e Bancos/Contas. Tudo salvo no SQLite, sem precisar mexer no código.</p>
+        <p class="sub">Cadastre e edite Chaves Pix e Bancos/Contas. Tudo salvo no SQLite, sem precisar mexer no cÃ³digo.</p>
       </div>
       <div class="topbar-acoes">
         <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
@@ -27,7 +27,7 @@
 
     <div class="grid" style="grid-template-columns:1fr 1fr; gap:16px;">
       <div class="panel">
-        <h3 style="margin:0 0 8px">Subdivisão 1 — Cadastro de Chave Pix</h3>
+        <h3 style="margin:0 0 8px">SubdivisÃ£o 1 â€” Cadastro de Chave Pix</h3>
         <p class="sub" style="margin:0 0 8px">Cadastre, edite ou remova chaves Pix.</p>
         <input type="hidden" id="chavePixIdEdicao" />
 
@@ -39,16 +39,16 @@
           <option value="EMAIL">E-mail</option>
           <option value="TELEFONE">Telefone</option>
           <option value="CPF">CPF</option>
-          <option value="ALEATORIA">Aleatória</option>
+          <option value="ALEATORIA">AleatÃ³ria</option>
         </select>
 
         <label for="pixChave">Chave Pix</label>
         <input id="pixChave" type="text" placeholder="nome@dominio.com" />
-        <div id="pixAjudaFormato" class="sub" style="margin:6px 0 0;font-size:12px">Formato E-mail: <code>nome@dominio.com</code> (sem espaços).</div>
+        <div id="pixAjudaFormato" class="sub" style="margin:6px 0 0;font-size:12px">Formato E-mail: <code>nome@dominio.com</code> (sem espaÃ§os).</div>
 
         <div class="row" style="margin-top:10px">
           <button id="btnSalvarChavePix" type="button">Salvar chave Pix</button>
-          <button id="btnCancelarEdicaoChave" class="sec" type="button">Cancelar edição</button>
+          <button id="btnCancelarEdicaoChave" class="sec" type="button">Cancelar ediÃ§Ã£o</button>
         </div>
         <div id="statusChavePix" class="status"></div>
 
@@ -56,26 +56,26 @@
         <h4 style="margin:0 0 8px">Chaves cadastradas</h4>
         <div class="table-wrap" style="max-height:260px">
           <table>
-            <thead><tr><th>Apelido</th><th>Tipo</th><th>Chave</th><th>Ações</th></tr></thead>
+            <thead><tr><th>Apelido</th><th>Tipo</th><th>Chave</th><th>AÃ§Ãµes</th></tr></thead>
             <tbody id="tabelaChavesPix"><tr><td colspan="4" style="color:var(--muted)">Nenhuma chave cadastrada.</td></tr></tbody>
           </table>
         </div>
       </div>
 
       <div class="panel">
-        <h3 style="margin:0 0 8px">Subdivisão 2 — Cadastro de Banco</h3>
-        <p class="sub" style="margin:0 0 8px">Ao salvar, o sistema resolve/completa automaticamente os dados necessários na Pluggy antes de gravar.</p>
+        <h3 style="margin:0 0 8px">SubdivisÃ£o 2 â€” Cadastro de Banco</h3>
+        <p class="sub" style="margin:0 0 8px">Ao salvar, o sistema resolve/completa automaticamente os dados necessÃ¡rios na Pluggy antes de gravar.</p>
         <input type="hidden" id="bancoIdEdicao" />
 
         <label for="bancoNome">Nome do banco</label>
         <input id="bancoNome" type="text" placeholder="Ex.: Banco Inter" />
 
         <label for="bancoItemId">Item ID (Pluggy)</label>
-        <input id="bancoItemId" type="text" placeholder="UUID do item/conexão Pluggy" />
+        <input id="bancoItemId" type="text" placeholder="UUID do item/conexÃ£o Pluggy" />
 
         <div class="row">
           <div>
-            <label for="bancoAgencia">Agência</label>
+            <label for="bancoAgencia">AgÃªncia</label>
             <input id="bancoAgencia" type="text" placeholder="0001" />
           </div>
           <div>
@@ -87,15 +87,15 @@
         <label for="bancoTipoConta">Tipo de conta</label>
         <select id="bancoTipoConta">
           <option value="CHECKING_ACCOUNT">Conta corrente (CHECKING_ACCOUNT)</option>
-          <option value="SAVINGS_ACCOUNT">Poupança (SAVINGS_ACCOUNT)</option>
+          <option value="SAVINGS_ACCOUNT">PoupanÃ§a (SAVINGS_ACCOUNT)</option>
         </select>
 
         <label for="bancoTitular">Nome do titular</label>
         <input id="bancoTitular" type="text" placeholder="Nome completo do titular" />
 
         <label for="bancoDocumento">Documento (CPF/CNPJ)</label>
-        <input id="bancoDocumento" type="text" placeholder="Somente números (CPF 11 / CNPJ 14)" />
-        <div id="bancoDocAjuda" class="sub" style="margin:6px 0 0;font-size:12px">Na edição, deixe em branco para manter o documento atual (não exibido por segurança).</div>
+        <input id="bancoDocumento" type="text" placeholder="Somente nÃºmeros (CPF 11 / CNPJ 14)" />
+        <div id="bancoDocAjuda" class="sub" style="margin:6px 0 0;font-size:12px">Na ediÃ§Ã£o, deixe em branco para manter o documento atual (nÃ£o exibido por seguranÃ§a).</div>
 
         <div class="row">
           <div>
@@ -110,15 +110,15 @@
 
         <label for="bancoLogo">Logo do banco (opcional)</label>
         <input id="bancoLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
-        <div class="sub" style="margin:6px 0 0;font-size:12px">PNG, JPEG, WEBP ou SVG. Máx. 2 MB.</div>
+        <div class="sub" style="margin:6px 0 0;font-size:12px">PNG, JPEG, WEBP ou SVG. MÃ¡x. 2 MB.</div>
         <div id="bancoLogoPreviewWrap" class="logo-preview-wrap" style="display:none">
-          <img id="bancoLogoPreview" class="logo-preview-img" alt="Pré-visualização da logo" />
+          <img id="bancoLogoPreview" class="logo-preview-img" alt="PrÃ©-visualizaÃ§Ã£o da logo" />
           <button id="btnRemoverLogoBanco" class="sec" type="button" style="width:auto;margin-top:8px;padding:6px 10px">Remover logo</button>
         </div>
 
         <div class="row" style="margin-top:10px">
           <button id="btnSalvarBanco" type="button">Salvar banco</button>
-          <button id="btnCancelarEdicaoBanco" class="sec" type="button">Cancelar edição</button>
+          <button id="btnCancelarEdicaoBanco" class="sec" type="button">Cancelar ediÃ§Ã£o</button>
         </div>
         <div id="statusBanco" class="status"></div>
 
@@ -126,11 +126,22 @@
         <h4 style="margin:0 0 8px">Bancos cadastrados</h4>
         <div class="table-wrap" style="max-height:260px">
           <table>
-            <thead><tr><th>Banco</th><th>Ag/Conta</th><th>Titular/Doc</th><th>ISPB/Item</th><th>Ações</th></tr></thead>
+            <thead><tr><th>Banco</th><th>Ag/Conta</th><th>Titular/Doc</th><th>ISPB/Item</th><th>AÃ§Ãµes</th></tr></thead>
             <tbody id="tabelaBancos"><tr><td colspan="5" style="color:var(--muted)">Nenhum banco cadastrado.</td></tr></tbody>
           </table>
         </div>
       </div>
+    </div>
+
+    <div id="painelImportacaoBanco" class="panel" style="margin-top:16px; display:none">
+      <h3 style="margin:0 0 8px">Admin (Proprietario) - Importar banco SQLite</h3>
+      <p class="sub" style="margin:0 0 8px">Importa dados do arquivo <code>.sqlite</code> local para o banco atual (Turso quando configurado). Operacao idempotente (INSERT OR IGNORE).</p>
+      <label for="arquivoImportacaoSqlite">Arquivo .sqlite</label>
+      <input id="arquivoImportacaoSqlite" type="file" accept=".sqlite,.db,application/x-sqlite3,application/octet-stream" />
+      <div class="row" style="margin-top:10px">
+        <button id="btnImportarBancoSqlite" type="button">Importar para banco atual</button>
+      </div>
+      <div id="statusImportacaoBanco" class="status"></div>
     </div>
   </div>
 
@@ -139,3 +150,4 @@
   <script src="/js/bancoInterCadastro.js"></script>
 </body>
 </html>
+

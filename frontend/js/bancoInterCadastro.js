@@ -1,6 +1,6 @@
 /*
   frontend/js/bancoInterCadastro.js
-  Tela de cadastro (Chaves Pix / Bancos) - CRUD via API, com sessão obrigatória.
+  Tela de cadastro (Chaves Pix / Bancos) - CRUD via API, com sessÃ£o obrigatÃ³ria.
 */
 const CHAVE_SESSAO = 'api_banco_sessao_token';
 const el = (id) => document.getElementById(id);
@@ -18,7 +18,7 @@ async function api(path, options = {}) {
   if (!resp.ok) {
     if (resp.status === 401) { limparSessaoLocal(); window.location.replace('/login.html'); }
     if (resp.status === 403) { const e = new Error(data.error || 'Acesso negado para este modulo.'); e.status = 403; throw e; }
-    throw new Error(data.error || 'Erro na requisição.');
+    throw new Error(data.error || 'Erro na requisiÃ§Ã£o.');
   }
   return data;
 }
@@ -29,6 +29,10 @@ function aplicarPermissoesNaTela() {
     ['btnSalvarChave','btnLimparChave','btnSalvarBanco','btnLimparBanco','btnRemoverLogoBanco'].forEach(id => { const n = el(id); if (n) n.classList.add('oculto-por-permissao'); });
     setStatus('statusBanco', 'Perfil sem permissao de cadastro: visualizacao/bloqueio aplicado.', true);
   }
+  const u = window.__usuarioAutenticado;
+  const ehProprietario = String(u?.perfil || '') === 'PROPRIETARIO';
+  const painelImport = el('painelImportacaoBanco');
+  if (painelImport) painelImport.style.display = ehProprietario ? 'block' : 'none';
 }
 
 async function garantirAutenticacao() {
@@ -38,10 +42,10 @@ async function garantirAutenticacao() {
 }
 
 const AJUDA_CHAVE = {
-  EMAIL: 'Formato E-mail: <code>nome@dominio.com</code> (sem espaços).',
-  TELEFONE: 'Formato Telefone (E.164): <code>+55</code> + DDD + número (ex.: <code>+5521968775665</code>), sem espaços ou traços.',
-  CPF: 'Formato CPF: 11 dígitos numéricos (ex.: <code>11663056781</code>), sem pontos ou traços.',
-  ALEATORIA: 'Formato Aleatória: UUID <code>xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx</code>.',
+  EMAIL: 'Formato E-mail: <code>nome@dominio.com</code> (sem espaÃ§os).',
+  TELEFONE: 'Formato Telefone (E.164): <code>+55</code> + DDD + nÃºmero (ex.: <code>+5521968775665</code>), sem espaÃ§os ou traÃ§os.',
+  CPF: 'Formato CPF: 11 dÃ­gitos numÃ©ricos (ex.: <code>11663056781</code>), sem pontos ou traÃ§os.',
+  ALEATORIA: 'Formato AleatÃ³ria: UUID <code>xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx</code>.',
 };
 const PLACEHOLDER_CHAVE = {
   EMAIL: 'nome@dominio.com',
@@ -100,7 +104,7 @@ function limparFormBanco() {
   el('bancoTipoConta').value = 'CHECKING_ACCOUNT';
   el('bancoCidade').value = 'SAO PAULO';
   el('btnSalvarBanco').textContent = 'Salvar banco';
-  el('bancoDocumento').placeholder = 'Somente números (CPF 11 / CNPJ 14)';
+  el('bancoDocumento').placeholder = 'Somente nÃºmeros (CPF 11 / CNPJ 14)';
   limparLogoBancoForm();
 }
 
@@ -130,9 +134,9 @@ function renderChaves(chaves) {
     el('pixTipo').value = c.tipo || 'EMAIL';
     el('pixChave').value = (c.tipo === 'CPF') ? '' : (c.chaveMascarada || '');
     if (c.tipo === 'CPF') el('pixChave').placeholder = 'Deixe em branco para manter CPF atual';
-    el('btnSalvarChavePix').textContent = 'Salvar alterações da chave';
+    el('btnSalvarChavePix').textContent = 'Salvar alteraÃ§Ãµes da chave';
     atualizarAjudaChave();
-    setStatus('statusChavePix', `Editando chave "${c.apelido}". CPF não é exibido completo por segurança.`);
+    setStatus('statusChavePix', `Editando chave "${c.apelido}". CPF nÃ£o Ã© exibido completo por seguranÃ§a.`);
   }));
   tbody.querySelectorAll('[data-del-chave]').forEach(btn => btn.addEventListener('click', async () => {
     const id = btn.getAttribute('data-del-chave');
@@ -161,7 +165,7 @@ function renderBancos(bancos) {
     <tr>
       <td>
         <div style="display:flex;gap:8px;align-items:center">
-          ${b.logoUrl ? `<img src="${b.logoUrl}" alt="Logo ${b.nomeBanco || 'banco'}" style="width:28px;height:28px;object-fit:contain;border-radius:6px;background:var(--cor-branco);padding:2px">` : `<span style="width:28px;height:28px;border-radius:6px;background:var(--cor-fundo-botao-secundario);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--cor-texto-secundario)">—</span>`}
+          ${b.logoUrl ? `<img src="${b.logoUrl}" alt="Logo ${b.nomeBanco || 'banco'}" style="width:28px;height:28px;object-fit:contain;border-radius:6px;background:var(--cor-branco);padding:2px">` : `<span style="width:28px;height:28px;border-radius:6px;background:var(--cor-fundo-botao-secundario);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--cor-texto-secundario)">â€”</span>`}
           <div>${b.nomeBanco || '-'}<div style="color:var(--muted);font-size:11px">${b.instituicaoNomePluggy || ''}</div></div>
         </div>
       </td>
@@ -195,8 +199,8 @@ function renderBancos(bancos) {
     logoRemovidaNaEdicao = false;
     const inputLogo = el('bancoLogo'); if (inputLogo) inputLogo.value = '';
     atualizarPreviewLogoBanco(b.logoUrl || '');
-    el('btnSalvarBanco').textContent = 'Salvar alterações do banco';
-    setStatus('statusBanco', `Editando banco "${b.nomeBanco}". Documento atual protegido por máscara.`);
+    el('btnSalvarBanco').textContent = 'Salvar alteraÃ§Ãµes do banco';
+    setStatus('statusBanco', `Editando banco "${b.nomeBanco}". Documento atual protegido por mÃ¡scara.`);
   }));
   tbody.querySelectorAll('[data-del-banco]').forEach(btn => btn.addEventListener('click', async () => {
     const id = btn.getAttribute('data-del-banco');
@@ -307,21 +311,53 @@ async function hardRefreshSeguro() {
   const url = new URL(window.location.href); url.searchParams.set('_hr', Date.now().toString());
   window.location.replace(url.toString());
 }
+async function importarBancoSqlite() {
+  const u = window.__usuarioAutenticado;
+  if (String(u?.perfil || '') !== 'PROPRIETARIO') { setStatus('statusImportacaoBanco', 'Apenas o proprietario pode importar banco.', true); return; }
+  const input = el('arquivoImportacaoSqlite');
+  const file = input?.files?.[0];
+  if (!file) { setStatus('statusImportacaoBanco', 'Selecione um arquivo .sqlite/.db.', true); return; }
+  const senha = await window.pedirSenhaModal({
+    titulo: 'Confirmar importacao de banco',
+    descricao: 'A importacao grava dados no banco atual. Digite sua senha de proprietario.',
+    textoConfirmar: 'Importar'
+  });
+  if (!senha) { setStatus('statusImportacaoBanco', 'Importacao cancelada.'); return; }
+  setStatus('statusImportacaoBanco', 'Importando dados para o banco atual...');
+  try {
+    const fd = new FormData();
+    fd.append('senhaConfirmacao', senha);
+    fd.append('arquivoSqlite', file);
+    const headers = {};
+    const token = getSessaoToken();
+    if (token) headers['x-session-token'] = token;
+    const resp = await fetch('/api/admin/importar-banco-sqlite', { method: 'POST', headers, body: fd });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      if (resp.status === 401) { limparSessaoLocal(); window.location.replace('/login.html'); }
+      throw new Error(data.error || 'Erro na importacao.');
+    }
+    const r = data.resumo || {};
+        setStatus('statusImportacaoBanco', `Importacao concluida (${r.providerDestino || 'destino'}). Importadas: ${r.totalImportadas || 0}, ignoradas: ${r.totalIgnoradas || 0}.`);
+    if (input) input.value = '';
+  } catch (e) { setStatus('statusImportacaoBanco', e.message, true); }
+}
+
 async function sair() { try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) {} limparSessaoLocal(); window.location.replace('/login.html'); }
 
 function configurarEventos() {
   el('pixTipo').addEventListener('change', atualizarAjudaChave);
   el('btnSalvarChavePix').addEventListener('click', salvarChavePix);
-  el('btnCancelarEdicaoChave').addEventListener('click', () => { limparFormChave(); setStatus('statusChavePix', 'Edição cancelada.'); });
+  el('btnCancelarEdicaoChave').addEventListener('click', () => { limparFormChave(); setStatus('statusChavePix', 'EdiÃ§Ã£o cancelada.'); });
   el('btnSalvarBanco').addEventListener('click', salvarBanco);
-  el('btnCancelarEdicaoBanco').addEventListener('click', () => { limparFormBanco(); setStatus('statusBanco', 'Edição cancelada.'); });
+  el('btnCancelarEdicaoBanco').addEventListener('click', () => { limparFormBanco(); setStatus('statusBanco', 'EdiÃ§Ã£o cancelada.'); });
   const inputLogo = el('bancoLogo');
   if (inputLogo) inputLogo.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { setStatus('statusBanco', 'A logo deve ter no máximo 2 MB.', true); inputLogo.value = ''; return; }
+    if (file.size > 2 * 1024 * 1024) { setStatus('statusBanco', 'A logo deve ter no mÃ¡ximo 2 MB.', true); inputLogo.value = ''; return; }
     const tipos = ['image/png','image/jpeg','image/webp','image/svg+xml'];
-    if (!tipos.includes(file.type)) { setStatus('statusBanco', 'Tipo de imagem inválido. Use PNG, JPEG, WEBP ou SVG.', true); inputLogo.value = ''; return; }
+    if (!tipos.includes(file.type)) { setStatus('statusBanco', 'Tipo de imagem invÃ¡lido. Use PNG, JPEG, WEBP ou SVG.', true); inputLogo.value = ''; return; }
     logoArquivoSelecionado = file;
     logoRemovidaNaEdicao = false;
     const reader = new FileReader();
@@ -336,6 +372,7 @@ function configurarEventos() {
     const i = el('bancoLogo'); if (i) i.value = '';
     atualizarPreviewLogoBanco('');
   });
+  const btnImp = el('btnImportarBancoSqlite'); if (btnImp) btnImp.addEventListener('click', importarBancoSqlite);
   el('botaoHardRefresh').addEventListener('click', hardRefreshSeguro);
   el('botaoSair').addEventListener('click', sair);
 }
@@ -351,3 +388,7 @@ function configurarEventos() {
   limparFormBanco();
   await Promise.all([carregarChaves(), carregarBancos()]);
 })();
+
+
+
+
