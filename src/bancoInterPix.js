@@ -874,7 +874,7 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
       SELECT id, recipient_id, valor, descricao, status, link_pagamento, qr_code_pix, pix_copia_e_cola, criado_em, atualizado_em, concluido_em, origem_meio_pagamento, payload_json,
              banco_id, banco_nome, chave_pix_id, chave_pix_apelido, chave_pix_tipo, chave_pix_identificacao
       FROM cobrancas_pix
-      ORDER BY datetime(criado_em) DESC
+      ORDER BY COALESCE(datetime(criado_em), datetime(atualizado_em)) DESC, rowid DESC
       LIMIT ?
     `,
     [limiteSeguro]
@@ -924,7 +924,7 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
 */
 export async function sincronizarStatusCobrancasPendentesPixBancoInter() {
   const linhas = await all(
-    `SELECT id, status, concluido_em FROM cobrancas_pix ORDER BY datetime(criado_em) DESC`
+    `SELECT id, status, concluido_em FROM cobrancas_pix ORDER BY COALESCE(datetime(criado_em), datetime(atualizado_em)) DESC, rowid DESC`
   );
 
   let consultadas = 0;
@@ -956,7 +956,14 @@ export async function sincronizarStatusCobrancasPendentesPixBancoInter() {
   - Depois cria a cobrança e retorna o resumo da sincronização.
 */
 export async function gerarCobrancaRecebimentoPixComAtualizacaoInteligente(dados) {
-  const sincronizacao = await sincronizarStatusCobrancasPendentesPixBancoInter();
+  // Sincronizacao best-effort: nao deve impedir a criacao da cobranca (ex.: erro externo na Pluggy).
+  let sincronizacao = { ok: false, pulada: true };
+  try {
+    sincronizacao = await sincronizarStatusCobrancasPendentesPixBancoInter();
+  } catch (e) {
+    console.warn('[pix] sincronizacao previa falhou (best-effort):', e?.message || e);
+    sincronizacao = { ok: false, erro: 'sincronizacao_indisponivel' };
+  }
   const cobranca = await criarCobrancaRecebimentoPixBancoInter(dados);
   return { cobranca, sincronizacao };
 }

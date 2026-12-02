@@ -260,7 +260,22 @@ export function extrairEventIdWebhook({ headers = {}, payload = {}, formato, val
 }
 
 export function extrairPaymentRequestIdWebhook(payload = {}) {
-  return String(payload?.paymentRequestId || payload?.payment_request_id || payload?.data?.paymentRequestId || '').trim() || null;
+  const direto = String(
+    payload?.paymentRequestId
+    || payload?.payment_request_id
+    || payload?.data?.paymentRequestId
+    || payload?.data?.payment_request_id
+    || payload?.data?.id
+    || payload?.paymentRequest?.id
+    || ''
+  ).trim();
+  if (direto) return direto;
+  // Fallback defensivo: procura chave paymentRequestId/id em objeto raso
+  try {
+    const txt = JSON.stringify(payload || {});
+    const m = txt.match(/"paymentRequestId"\s*:\s*"([^"]+)"/i) || txt.match(/"payment_request_id"\s*:\s*"([^"]+)"/i);
+    return m ? String(m[1]).trim() : null;
+  } catch { return null; }
 }
 
 export async function registrarEventoWebhookBancoInter({
@@ -321,15 +336,15 @@ export async function processarEventoWebhookBancoInter({
 
   if (!assinaturaValida) return { ok: false, status: 401, erro: 'Assinatura de webhook inválida.', duplicado: false, registro };
 
-  // Processamento seguro: para payment_request/updated, consulta Pluggy e atualiza por validação forte.
+    // Processamento seguro: para payment_request/updated, consulta Pluggy e atualiza por validacao forte.
   if (evento === 'payment_request/updated' && paymentRequestId) {
     try {
-      await atualizarStatusCobrancaRecebimentoPixBancoInter(paymentRequestId);
+      const cobranca = await atualizarStatusCobrancaRecebimentoPixBancoInter(paymentRequestId);
       await run(
         'UPDATE eventos_webhook_banco_inter SET status_processamento = ?, processado_em = ?, detalhes_processamento_json = ? WHERE id = ?',
-        ['PROCESSADO', new Date().toISOString(), JSON.stringify({ paymentRequestId, acao: 'atualizada_via_pluggy' }), registro.id]
+        ['PROCESSADO', new Date().toISOString(), JSON.stringify({ paymentRequestId, acao: 'atualizada_via_pluggy', status: cobranca?.status, concluidoEm: cobranca?.concluidoEm || null }), registro.id]
       );
-      return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento: 'PROCESSADO' } };
+      return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento: 'PROCESSADO' }, cobrancaAtualizada: { id: cobranca?.id, status: cobranca?.status, concluidoEm: cobranca?.concluidoEm || null } };
     } catch (erro) {
       await run(
         'UPDATE eventos_webhook_banco_inter SET status_processamento = ?, processado_em = ?, detalhes_processamento_json = ? WHERE id = ?',

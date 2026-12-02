@@ -42,7 +42,13 @@
         <input id="pixDescricao" type="text" placeholder="Ex.: Mensalidade / Serviço / Produto" />
         <button id="botaoCriarCobrancaPix" type="button">Gerar QR Code</button>
         <button id="botaoFecharQr" class="sec" type="button">Fechar QR Code</button>
-        <div id="statusPix" class="status status-linha"><span id="spinnerGerarQr" class="spinner-inline" style="display:none" aria-hidden="true"></span><span id="statusPixTexto"></span></div>
+        <div id="blocoProgressoQr" class="progresso-qr" style="display:none" aria-live="polite">
+          <div class="progresso-qr-topo"><span id="progressoQrEtapa">Enviando solicitacao...</span><span id="progressoQrPct">0%</span></div>
+          <div class="progresso-qr-barra"><div id="progressoQrFill" class="progresso-qr-fill" style="width:0%"></div></div>
+          <div class="progresso-qr-etapas"><span data-etapa="1">1. Envio</span><span data-etapa="2">2. Pluggy/Banco</span><span data-etapa="3">3. QR Code</span></div>
+        </div>
+        <div id="statusPix" class="status"><span id="statusPixTexto"></span></div>
+        <div id="avisoPixConcluido" class="aviso-pix-concluido" style="display:none">Pix concluido! Pagamento confirmado.</div>
 
         <hr style="border-color:var(--border);margin:16px 0">
         <h3 style="margin:0 0 8px">Recebedor</h3>

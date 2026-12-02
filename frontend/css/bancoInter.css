@@ -140,3 +140,12 @@ th { color: var(--cor-texto-secundario); font-weight: 600; position: sticky; top
 .badge-status.pago { background:#123524; color: var(--cor-sucesso); border:1px solid rgba(57,217,138,.35); }
 .badge-status.expirado { background:#3a1f24; color: var(--cor-erro); border:1px solid rgba(255,107,107,.35); }
 .badge-status.criada { background: var(--cor-fundo-pill); color: var(--cor-texto-pill); border:1px solid var(--cor-borda); }
+/* Barra de progresso QR */
+.progresso-qr { margin-top:12px; padding:10px 12px; border:1px solid var(--cor-borda); border-radius:10px; background: var(--cor-fundo-controle); }
+.progresso-qr-topo { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--cor-texto-secundario); margin-bottom:8px; }
+.progresso-qr-barra { height:10px; background:#18264d; border-radius:999px; overflow:hidden; border:1px solid var(--cor-borda); }
+.progresso-qr-fill { height:100%; width:0%; background: linear-gradient(90deg, var(--cor-destaque), #7bc0ff); transition: width .35s ease; }
+.progresso-qr-etapas { display:flex; justify-content:space-between; gap:6px; margin-top:8px; font-size:11px; color:var(--cor-texto-secundario); }
+.progresso-qr-etapas span.ativa { color: var(--cor-texto-principal); font-weight:700; }
+.progresso-qr.erro .progresso-qr-fill { background: linear-gradient(90deg, #ff8a8a, var(--cor-erro)); }
+.aviso-pix-concluido { margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(57,217,138,.35); background: rgba(57,217,138,.12); color: var(--cor-sucesso); font-weight:700; }

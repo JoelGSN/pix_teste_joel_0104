@@ -18,7 +18,7 @@ import { obterCredenciaisPluggy } from './config/bancoInterConfig.js';
 import { autenticarSessao } from './middleware/autenticarSessao.js';
 import { exigirFlag, exigirQualquerFlag } from './middleware/autorizarFlag.js';
 import { obterStatusCadastroProprietario, cadastrarProprietario, loginProprietario, revogarSessao, extrairTokenSessao, validarSessaoPorToken, confirmarSenhaUsuario, extrairIp } from './auth.js';
-import { obterOuCriarRecebedorPixBancoInter, atualizarStatusCobrancaRecebimentoPixBancoInter, listarCobrancasRecebimentoPixBancoInter, gerarCobrancaRecebimentoPixComAtualizacaoInteligente, obterCobrancaRecebimentoPixPorId } from './bancoInterPix.js';
+import { obterOuCriarRecebedorPixBancoInter, atualizarStatusCobrancaRecebimentoPixBancoInter, listarCobrancasRecebimentoPixBancoInter, gerarCobrancaRecebimentoPixComAtualizacaoInteligente, obterCobrancaRecebimentoPixPorId, sincronizarStatusCobrancasPendentesPixBancoInter } from './bancoInterPix.js';
 import { listarChavesPix, criarChavePix, atualizarChavePix, removerChavePix, listarBancosCadastrados, criarBancoCadastrado, atualizarBancoCadastrado, removerBancoCadastrado, obterBancoCadastradoPorId } from './cadastrosPixBancos.js';
 import { importarSqliteDeBuffer } from './importacaoBancoSqlite.js';
 
@@ -293,11 +293,17 @@ app.post(BANCO_INTER_CONFIG.rotas.pixCobrancas, exigirFlag('recebimento'), async
 app.get(BANCO_INTER_CONFIG.rotas.pixCobrancas, exigirFlag('recebimento'), async (req, res, next) => {
   try {
     const sincronizar = String(req.query?.sincronizar ?? '0').trim() === '1';
+    let avisoSincronizacao = null;
     if (sincronizar) {
-      const { sincronizarStatusCobrancasPendentesPixBancoInter } = await import('./bancoInterPix.js');
-      await sincronizarStatusCobrancasPendentesPixBancoInter();
+      try {
+        await sincronizarStatusCobrancasPendentesPixBancoInter();
+      } catch (e) {
+        console.warn('[api] sincronizacao cobrancas falhou (best-effort):', e?.message || e);
+        avisoSincronizacao = 'Nao foi possivel sincronizar status pendentes agora; exibindo historico local.';
+      }
     }
-    res.json({ ok: true, cobrancas: await listarCobrancasRecebimentoPixBancoInter(req.query?.limite ?? req.query?.limit ?? 20) });
+    const cobrancas = await listarCobrancasRecebimentoPixBancoInter(req.query?.limite ?? req.query?.limit ?? 20);
+    res.json({ ok: true, cobrancas, ...(avisoSincronizacao ? { avisoSincronizacao } : {}) });
   } catch (e) { next(e); }
 });
 app.post(BANCO_INTER_CONFIG.rotas.pixCobrancaAtualizar, exigirFlag('recebimento'), async (req, res, next) => {
