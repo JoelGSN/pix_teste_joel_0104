@@ -196,7 +196,7 @@ function montarMensagemWhats() {
     const chave = cobranca?.chavePixUtilizada || {};
     const chaveTxt = [chave.apelido, chave.tipo ? `[${chave.tipo}]` : '', chave.chaveMascarada].filter(Boolean).join(' ').trim();
     if (chaveTxt) linhas.push(`Chave Pix: ${chaveTxt}`);
-    if (cobranca.descricao) linhas.push(`Descricao: ${cobranca.descricao}`);
+    if (cobranca.descricao) linhas.push(`Descrição: ${cobranca.descricao}`);
     const copia = String(cobranca.pixCopiaECola || '').trim();
     if (copia) { linhas.push('', 'Pix copia e cola:', copia); }
     const link = String(cobranca.linkPagamento || '').trim();
@@ -432,7 +432,7 @@ async function carregarCobrancasPix({ silencioso = false, sincronizar = false, o
     }
     return estadoPix.cobrancas;
   } catch (e) {
-    const msg = `Erro ao carregar historico de cobrancas: ${e.message}`;
+    const msg = `Erro ao carregar histórico de cobranças: ${e.message}`;
     if (origemHistorico) {
       estadoPix.erroHistorico = msg;
       estadoPix.avisoSincronizacao = null;
@@ -530,7 +530,7 @@ async function criarCobrancaPix() {
 
   const senha = await window.pedirSenhaModal({
     titulo: 'Confirmar geracao de QR Code',
-    descricao: 'Digite sua senha para gerar a cobranca Pix.',
+    descricao: 'Digite sua senha para gerar a cobrança Pix.',
     textoConfirmar: 'Gerar QR Code'
   });
   if (!senha) { setStatusPix('Geracao cancelada. A senha nao foi informada.'); return; }

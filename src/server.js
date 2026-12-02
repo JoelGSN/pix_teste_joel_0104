@@ -73,7 +73,7 @@ function uploadLogoBancoMiddleware(req, res, next) {
   garantirDirUploadsBancos();
   uploadLogoBanco.single('logo')(req, res, (err) => {
     if (!err) return next();
-    if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ ok: false, error: 'A logo deve ter no mǭximo 2 MB.' });
+    if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ ok: false, error: 'A logo deve ter no máximo 2 MB.' });
     return next(err);
   });
 }

@@ -174,7 +174,7 @@ export async function consultarInstituicaoPorIspbPluggy(ispb, apiKeyFornecida) {
 export async function consultarInstituicaoBancoInterPluggy(apiKeyFornecida) {
   const config = obterConfigPixRecebedorBancoInter();
   const ispb = String(config?.ispb || '').replace(/\D/g, '');
-  if (!ispb) throw criarErroSeguro('ISPB nǜo configurado para consulta de institui��ǜo.', 400);
+  if (!ispb) throw criarErroSeguro('ISPB nço configurado para consulta de institui��ço.', 400);
   return consultarInstituicaoPorIspbPluggy(ispb, apiKeyFornecida);
 }
 
@@ -217,11 +217,11 @@ export async function obterOuCriarRecebedorPixBancoInter({ bancoId } = {}) {
   }
   const config = obterConfigPixRecebedorBancoInter();
   if (config.recipientId) {
-    return { recipientId: config.recipientId, origem: 'env', tipoCadastro: 'existente', configuradoNoEnv: true, mensagem: 'Recebedor jǭ configurado no .env (compatibilidade).' };
+    return { recipientId: config.recipientId, origem: 'env', tipoCadastro: 'existente', configuradoNoEnv: true, mensagem: 'Recebedor já configurado no .env (compatibilidade).' };
   }
   const apiKey = await autenticarPluggyPagamentos();
   const ispb = String(config.ispb || '').replace(/\D/g, '');
-  if (!ispb) throw criarErroSeguro('ISPB nǜo configurado para o recebedor legado (.env).', 400);
+  if (!ispb) throw criarErroSeguro('ISPB nço configurado para o recebedor legado (.env).', 400);
   const inst = await consultarInstituicaoPorIspbPluggy(ispb, apiKey);
   const payload = {
     name: normalizarTextoEmv(config?.recebedorNome || config?.titularNome || 'RECEBEDOR', 25) || 'RECEBEDOR',
@@ -307,13 +307,13 @@ function extrairDadosQrPixDaRespostaPluggy(pluggyReq) {
 
 /*
   =========================
-  BR CODE (EMVCo) - Gera��ǜo local de Pix copia-e-cola
+  BR CODE (EMVCo) - Gera��ço local de Pix copia-e-cola
   =========================
-  Padrǜo BACEN/EMV: ID(2) + TAM(2) + VALOR. Tamanhos sempre calculados dinamicamente.
+  Padrço BACEN/EMV: ID(2) + TAM(2) + VALOR. Tamanhos sempre calculados dinamicamente.
 */
 function emvCampo(id, valor) {
   const texto = String(valor ?? '');
-  // EMV usa tamanho com 2 d��gitos; se passar de 99, limita para manter formato TLV vǭlido.
+  // EMV usa tamanho com 2 d��gitos; se passar de 99, limita para manter formato TLV válido.
   const valorSeguro = texto.length > 99 ? texto.slice(0, 99) : texto;
   const tamanho = String(valorSeguro.length).padStart(2, '0');
   return `${id}${tamanho}${valorSeguro}`;
@@ -349,7 +349,7 @@ function normalizarTxid(txid, { estaticoLocal = false } = {}) {
   return limpo.padEnd(25, '0');
 }
 
-// CRC16-CCITT (padrǜo BR Code): poly 0x1021, init 0xFFFF, sem refin/refout/xorout.
+// CRC16-CCITT (padrço BR Code): poly 0x1021, init 0xFFFF, sem refin/refout/xorout.
 function calcularCrc16Ccitt(payloadCom6304) {
   const bytes = Buffer.from(String(payloadCom6304 ?? ''), 'utf8');
   let crc = 0xffff;
@@ -377,12 +377,12 @@ function gerarPixCopiaEColaBrCode({ chavePix, valor, descricao, nomeRecebedor, c
   const chave = String(chavePix || '').trim();
   if (!chave) return null;
 
-  // Nome atǸ 25 e cidade atǸ 15; cidade nǜo corta palavra no meio. Maiǧsculas via normalizarTextoEmv.
+  // Nome até 25 e cidade até 15; cidade nço corta palavra no meio. Maiúsculas via normalizarTextoEmv.
   const nome = normalizarTextoEmv(nomeRecebedor, 25, { cortarPalavra: true }) || 'RECEBEDOR';
   const cidade = normalizarTextoEmv(cidadeRecebedor, 15, { cortarPalavra: false }) || 'SAO PAULO';
   const valorNum = Number(valor);
   const valorFmt = Number.isFinite(valorNum) && valorNum > 0 ? valorNum.toFixed(2) : '';
-  // QR estǭtico local: txid "62070503***" (Tag 62.05 = "***"), padrǜo BACEN/EMVCo.
+  // QR estático local: txid "62070503***" (Tag 62.05 = "***"), padrço BACEN/EMVCo.
   const txidSeguro = normalizarTxid(txid, { estaticoLocal });
 
   // Tag 26 (Merchant Account Information): GUI + chave Pix.
@@ -391,7 +391,7 @@ function gerarPixCopiaEColaBrCode({ chavePix, valor, descricao, nomeRecebedor, c
 
   let payload = '';
   payload += emvCampo('00', '01'); // Payload Format Indicator
-  // QR estǭtico local: Tag 01 = "11" (010211).
+  // QR estático local: Tag 01 = "11" (010211).
   const poi = String(pointOfInitiationMethod || (estaticoLocal ? '11' : '')).trim();
   if (poi === '11' || poi === '12') payload += emvCampo('01', poi);
   payload += emvCampo('26', mai);
@@ -401,10 +401,10 @@ function gerarPixCopiaEColaBrCode({ chavePix, valor, descricao, nomeRecebedor, c
   payload += emvCampo('58', 'BR');
   payload += emvCampo('59', nome);
   payload += emvCampo('60', cidade);
-  payload += emvCampo('62', emvCampo('05', txidSeguro)); // Tag 62.05: "***" no estǭtico local
+  payload += emvCampo('62', emvCampo('05', txidSeguro)); // Tag 62.05: "***" no estático local
   payload += '6304'; // CRC placeholder
 
-  // CRC16-CCITT (0x1021, init 0xFFFF, 4 hex maiǧsculos) sobre <payload_completo>6304
+  // CRC16-CCITT (0x1021, init 0xFFFF, 4 hex maiúsculos) sobre <payload_completo>6304
   const crc = calcularCrc16Ccitt(payload);
   const brCode = payload + crc;
   return validarBrCodePix(brCode) ? brCode : null;
@@ -810,7 +810,7 @@ export async function criarCobrancaRecebimentoPixBancoInter({ valor, descricao, 
         descricao: normalizada.descricao,
         nomeRecebedor: banco.nome_titular || 'RECEBEDOR',
         cidadeRecebedor: banco.cidade_recebedor || 'SAO PAULO',
-        txid: '***', // QR estǭtico local (sem cobrança dinâmica Pix PSP)
+        txid: '***', // QR estático local (sem cobrança dinâmica Pix PSP)
         pointOfInitiationMethod: '11',
         estaticoLocal: true,
       });
@@ -886,7 +886,7 @@ export async function criarCobrancaRecebimentoPixBancoInter({ valor, descricao, 
 */
 export async function atualizarStatusCobrancaRecebimentoPixBancoInter(idCobranca) {
   const id = String(idCobranca || '').trim();
-  if (!id) throw criarErroSeguro('ID da cobran��a de recebimento Pix Ǹ obrigat��rio.', 400);
+  if (!id) throw criarErroSeguro('ID da cobran��a de recebimento Pix é obrigat��rio.', 400);
 
   const apiKey = await autenticarPluggyPagamentos();
   const dados = await chamarApiPluggy(`/payments/requests/${encodeURIComponent(id)}`, {
@@ -993,7 +993,7 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
       || String(linha.origem_meio_pagamento || '').toUpperCase() === 'LEGADO_LOCAL'
       || payload?.pixCopiaEColaGeradoLocalmente === true;
     let avisoPagamento = null;
-    if (!temQrOuCopiaCola && temLinkOficial) avisoPagamento = 'A Pluggy nǜo retornou QR Code Pix para esta cobran��a. Use o link oficial de pagamento da Pluggy.';
+    if (!temQrOuCopiaCola && temLinkOficial) avisoPagamento = 'A Pluggy nço retornou QR Code Pix para esta cobran��a. Use o link oficial de pagamento da Pluggy.';
     else if (!temQrOuCopiaCola && !temLinkOficial) avisoPagamento = 'Meio de pagamento indispon��vel para esta cobran��a.';
 
     const status = linha.status;
@@ -1078,7 +1078,7 @@ export async function gerarCobrancaRecebimentoPixComAtualizacaoInteligente(dados
 
 export async function obterCobrancaRecebimentoPixPorId(idCobranca) {
   const id = String(idCobranca || '').trim();
-  if (!id) throw criarErroSeguro('ID da cobran��a de recebimento Pix Ǹ obrigat��rio.', 400);
+  if (!id) throw criarErroSeguro('ID da cobran��a de recebimento Pix é obrigat��rio.', 400);
   const linha = await get(
     `SELECT id, recipient_id, valor, descricao, status, link_pagamento, qr_code_pix, pix_copia_e_cola, criado_em, atualizado_em, concluido_em, origem_meio_pagamento, payload_json,
             banco_id, banco_nome, chave_pix_id, chave_pix_apelido, chave_pix_tipo, chave_pix_identificacao,
@@ -1086,7 +1086,7 @@ export async function obterCobrancaRecebimentoPixPorId(idCobranca) {
      FROM cobrancas_pix WHERE id = ? LIMIT 1`,
     [id]
   );
-  if (!linha) throw criarErroSeguro('Cobran��a nǜo encontrada.', 404);
+  if (!linha) throw criarErroSeguro('Cobran��a nço encontrada.', 404);
   const lista = await listarCobrancasRecebimentoPixBancoInter(100);
   return lista.find((c) => c.id === id) || null;
 }

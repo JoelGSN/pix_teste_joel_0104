@@ -68,7 +68,7 @@ function limparFormChave() {
   el('pixApelido').value = '';
   el('pixTipo').value = 'EMAIL';
   el('pixChave').value = '';
-  el('btnSalvarChavePix').textContent = 'Salvar chave Pix';
+    el('btnSalvarChavePix').textContent = 'Salvar altera??es da chave';
   atualizarAjudaChave();
 }
 
@@ -134,7 +134,7 @@ function renderChaves(chaves) {
     el('pixTipo').value = c.tipo || 'EMAIL';
     el('pixChave').value = (c.tipo === 'CPF') ? '' : (c.chaveMascarada || '');
     if (c.tipo === 'CPF') el('pixChave').placeholder = 'Deixe em branco para manter CPF atual';
-    el('btnSalvarChavePix').textContent = 'Salvar alteraÃ§Ãµes da chave';
+    el('btnSalvarChavePix').textContent = 'Salvar altera??es da chave';
     atualizarAjudaChave();
     setStatus('statusChavePix', `Editando chave "${c.apelido}". CPF nÃ£o Ã© exibido completo por seguranÃ§a.`);
   }));
@@ -199,8 +199,8 @@ function renderBancos(bancos) {
     logoRemovidaNaEdicao = false;
     const inputLogo = el('bancoLogo'); if (inputLogo) inputLogo.value = '';
     atualizarPreviewLogoBanco(b.logoUrl || '');
-    el('btnSalvarBanco').textContent = 'Salvar alteraÃ§Ãµes do banco';
-    setStatus('statusBanco', `Editando banco "${b.nomeBanco}". Documento atual protegido por mÃ¡scara.`);
+    el('btnSalvarBanco').textContent = 'Salvar altera??es do banco';
+    setStatus('statusBanco', `Editando banco "${b.nomeBanco}". Documento atual protegido por m?scara.`);
   }));
   tbody.querySelectorAll('[data-del-banco]').forEach(btn => btn.addEventListener('click', async () => {
     const id = btn.getAttribute('data-del-banco');
@@ -235,7 +235,7 @@ async function salvarChavePix() {
   const senha = await window.pedirSenhaModal({
     titulo: id ? 'Confirmar edicao de chave Pix' : 'Confirmar cadastro de chave Pix',
     descricao: 'Digite sua senha para confirmar esta acao.',
-    textoConfirmar: id ? 'Salvar alteracoes' : 'Cadastrar'
+    textoConfirmar: id ? 'Salvar altera??es' : 'Cadastrar'
   });
   if (!senha) { setStatus('statusChavePix', 'Acao cancelada. A senha nao foi informada.'); return; }
   setStatus('statusChavePix', id ? 'Validando senha e salvando alteracoes...' : 'Validando senha e cadastrando chave Pix...');
@@ -282,7 +282,7 @@ async function salvarBanco() {
   const senha = await window.pedirSenhaModal({
     titulo: id ? 'Confirmar edicao de banco' : 'Confirmar cadastro de banco',
     descricao: 'Digite sua senha para confirmar esta acao.',
-    textoConfirmar: id ? 'Salvar alteracoes' : 'Cadastrar'
+    textoConfirmar: id ? 'Salvar altera??es' : 'Cadastrar'
   });
   if (!senha) { setStatus('statusBanco', 'Acao cancelada. A senha nao foi informada.'); return; }
   setStatus('statusBanco', id ? 'Validando senha e resolvendo dados na Pluggy...' : 'Validando senha e resolvendo dados na Pluggy...');
