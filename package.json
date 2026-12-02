@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "api_banco_deploy",
   "version": "1.0.0",
   "description": "Deploy isolado - recebimento Pix Banco Inter (Pluggy + SQLite)",

@@ -1,4 +1,4 @@
-﻿import { run } from './db.js';
+import { run } from './db.js';
 
 export async function registrarAuditoria({ usuarioId = null, username = null, acao, detalhe = null, ip = null }) {
   try {

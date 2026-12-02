@@ -1,4 +1,4 @@
-﻿/*
+/*
   frontend/js/bancoInterCadastro.js
   Tela de cadastro (Chaves Pix / Bancos) - CRUD via API, com sessão obrigatória.
 */

@@ -1,4 +1,4 @@
-﻿/*
+/*
   ARQUIVO: src/auth.js
   Autenticacao (proprietario unico + usuarios secundarios), sessoes, flags e auditoria.
   - Senha sempre com scrypt+salt (nunca texto puro).

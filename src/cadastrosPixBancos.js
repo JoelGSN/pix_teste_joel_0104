@@ -1,4 +1,4 @@
-﻿/*
+/*
   ARQUIVO: src/cadastrosPixBancos.js
   Cadastro de Chaves Pix e Bancos/Contas (SQLite) + resolução Pluggy antes de salvar banco.
   Segurança: nunca logar/retornar documento completo, senha, token ou segredo.

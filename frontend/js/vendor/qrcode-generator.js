@@ -1,4 +1,4 @@
-﻿/**
+/**
  * qrcode-generator (MIT) - vendored locally for offline QR rendering.
  * Source: https://github.com/kazuhikoarase/qrcode-generator
  * Copyright (c) 2009 Kazuhiko Arase

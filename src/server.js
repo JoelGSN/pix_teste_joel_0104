@@ -1,4 +1,4 @@
-﻿/*
+/*
   api_banco_deploy - servidor focado em recebimento Pix.
   Inclui: auth/sessao, cadastros (chaves/bancos), recebimento Pix, webhook.
 */

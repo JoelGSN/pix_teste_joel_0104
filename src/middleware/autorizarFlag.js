@@ -1,4 +1,4 @@
-﻿import { registrarAuditoria } from '../auditoria.js';
+import { registrarAuditoria } from '../auditoria.js';
 
 const MAPA_FLAG = {
   extrato: 'flag_extrato',

@@ -1,4 +1,4 @@
-﻿/*
+/*
   frontend/js/senhaModal.js
   Modal reutilizavel para confirmar senha em acoes sensiveis.
   - Sem campo fixo na tela.

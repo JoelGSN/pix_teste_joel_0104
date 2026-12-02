@@ -1,4 +1,4 @@
-﻿/* frontend/js/permissoesUi.js
+/* frontend/js/permissoesUi.js
    Oculta nav/acoes por flags de perfil. Nao substitui seguranca do backend. */
 (function () {
   const CHAVE_SESSAO = 'api_banco_sessao_token';

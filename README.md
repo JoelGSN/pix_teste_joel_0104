@@ -1,4 +1,4 @@
-﻿# Deploy isolado - Recebimento Pix (api_banco)
+# Deploy isolado - Recebimento Pix (api_banco)
 
 Pasta mínima para testar em deploy apenas o fluxo de **recebimento Pix** (Pluggy Payments + webhook + cadastros de chave/banco).
 
