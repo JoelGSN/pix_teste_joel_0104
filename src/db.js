@@ -1,63 +1,100 @@
 ﻿/*
-  db.js - SQLite via node:sqlite (compatível com Vercel serverless, sem binário nativo).
-  Mantém API: initDb, closeDb, run, get, all, dbPath.
+  db.js - Camada de banco com 2 modos:
+  - Turso/libSQL remoto: quando TURSO_DATABASE_URL estiver definida (persistente na Vercel)
+  - SQLite local: quando TURSO_DATABASE_URL estiver vazia (node:sqlite, arquivo local)
 
-  IMPORTANTE (Vercel): em serverless, /tmp é efêmero. Se não houver banco externo,
-  usuário/sessão podem sumir entre invocações. Estrutura preparada para migrar com
-  DATABASE_URL/DATABASE_PROVIDER (Turso/libSQL ou Postgres) em evolução futura.
+  API pública mantida: initDb, closeDb, run, get, all, dbPath, dbInfo
 */
 import { DatabaseSync } from 'node:sqlite';
+import { createClient } from '@libsql/client';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ehVercel = process.env.VERCEL === '1';
-const databaseUrl = String(process.env.DATABASE_URL || '').trim();
-const databaseProvider = String(process.env.DATABASE_PROVIDER || '').trim().toLowerCase();
-
-// Hoje o driver efetivo ainda e SQLite. DATABASE_URL fica reservado para a migracao
-// (Turso/libSQL ou Postgres) sem mudar o contrato de initDb/run/get/all.
-if (databaseUrl) {
-  console.warn('[db] DATABASE_URL detectada, mas este build ainda usa SQLite local. Migre db.js para provider externo para persistencia real na Vercel.');
-}
+const tursoUrl = String(process.env.TURSO_DATABASE_URL || '').trim();
+const tursoToken = String(process.env.TURSO_AUTH_TOKEN || '').trim();
+const usarTurso = Boolean(tursoUrl);
 
 const dbDir = ehVercel ? path.join('/tmp', 'api_banco_db') : path.resolve(__dirname, '../database');
-const dbPath = path.join(dbDir, 'banco.sqlite');
+const dbPath = usarTurso ? null : path.join(dbDir, 'banco.sqlite');
 
-fs.mkdirSync(dbDir, { recursive: true });
-if (ehVercel && !databaseUrl) {
-  console.warn('[db] VERCEL=1 sem DATABASE_URL: SQLite em /tmp e efemero; login/sessao podem sumir entre instancias.');
+if (!usarTurso) {
+  fs.mkdirSync(dbDir, { recursive: true });
+  if (ehVercel) {
+    console.warn('[db] VERCEL=1 sem TURSO_DATABASE_URL: SQLite em /tmp e efemero; login/sessao podem sumir entre instancias.');
+  }
+} else {
+  console.log('[db] TURSO_DATABASE_URL configurada: usando Turso/libSQL persistente.');
 }
 
-const raw = new DatabaseSync(dbPath);
+const turso = usarTurso ? createClient({ url: tursoUrl, ...(tursoToken ? { authToken: tursoToken } : {}) }) : null;
+const raw = usarTurso ? null : new DatabaseSync(dbPath);
 
-function run(sql, params = []) {
+function normalizarArgs(params = []) {
+  return (Array.isArray(params) ? params : [params]).map((v) => (v === undefined ? null : v));
+}
+
+function normalizarRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const out = Array.isArray(row) ? [...row] : { ...row };
+  for (const k of Object.keys(out)) {
+    const v = out[k];
+    if (typeof v === 'bigint') {
+      const n = Number(v);
+      out[k] = Number.isSafeInteger(n) ? n : v.toString();
+    }
+  }
+  return out;
+}
+
+async function run(sql, params = []) {
+  const args = normalizarArgs(params);
+  if (usarTurso) {
+    const r = await turso.execute({ sql, args });
+    const last = r.lastInsertRowid;
+    const lastID = typeof last === 'bigint' ? (Number.isSafeInteger(Number(last)) ? Number(last) : last.toString()) : last;
+    return { changes: Number(r.rowsAffected ?? 0), lastID };
+  }
   try {
     const stmt = raw.prepare(sql);
-    const r = stmt.run(...params);
-    return Promise.resolve({ changes: Number(r.changes ?? 0), lastID: r.lastInsertRowid });
+    const r = stmt.run(...args);
+    return { changes: Number(r.changes ?? 0), lastID: r.lastInsertRowid };
   } catch (err) { return Promise.reject(err); }
 }
 
-function get(sql, params = []) {
+async function get(sql, params = []) {
+  const args = normalizarArgs(params);
+  if (usarTurso) {
+    const r = await turso.execute({ sql, args });
+    const row = r.rows?.[0];
+    return row ? normalizarRow(row) : undefined;
+  }
   try {
     const stmt = raw.prepare(sql);
-    const row = stmt.get(...params);
-    return Promise.resolve(row === undefined ? undefined : row);
+    const row = stmt.get(...args);
+    return row === undefined ? undefined : normalizarRow(row);
   } catch (err) { return Promise.reject(err); }
 }
 
-function all(sql, params = []) {
+async function all(sql, params = []) {
+  const args = normalizarArgs(params);
+  if (usarTurso) {
+    const r = await turso.execute({ sql, args });
+    return (r.rows || []).map(normalizarRow);
+  }
   try {
     const stmt = raw.prepare(sql);
-    const rows = stmt.all(...params);
-    return Promise.resolve(rows);
+    const rows = stmt.all(...args);
+    return (rows || []).map(normalizarRow);
   } catch (err) { return Promise.reject(err); }
 }
 
 export async function initDb() {
-  await run('PRAGMA journal_mode = WAL');
+  if (!usarTurso) {
+    await run('PRAGMA journal_mode = WAL');
+  }
   await run('PRAGMA foreign_keys = ON');
 
   await run(`
@@ -193,7 +230,7 @@ export async function initDb() {
     HAVING COUNT(*) > 1
     LIMIT 1
   `);
-  if (duplicadosWebhook) throw new Error('Migração interrompida: duplicidade de event_id_externo em eventos_webhook_banco_inter.');
+  if (duplicadosWebhook) throw new Error('Migracao interrompida: duplicidade de event_id_externo em eventos_webhook_banco_inter.');
   await run(`
     CREATE UNIQUE INDEX IF NOT EXISTS ux_eventos_webhook_provedor_event_id
     ON eventos_webhook_banco_inter(provedor, event_id_externo)
@@ -202,8 +239,17 @@ export async function initDb() {
 }
 
 export async function closeDb() {
-  try { raw.close(); return Promise.resolve(); } catch (e) { return Promise.reject(e); }
+  try {
+    if (usarTurso) { turso.close(); return; }
+    raw.close();
+  } catch (e) { return Promise.reject(e); }
 }
+
+export const dbInfo = {
+  provider: usarTurso ? 'turso' : 'sqlite_local',
+  persistente: usarTurso,
+  caminho: usarTurso ? 'TURSO_DATABASE_URL' : dbPath,
+};
 
 export { run, get, all, dbPath };
 
