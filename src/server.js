@@ -139,14 +139,18 @@ app.post('/api/auth/cadastro', async (req, res, next) => {
   try {
     const { username, senha } = req.body || {};
     const usuario = await cadastrarProprietario({ username, senha });
-    res.status(201).json({ ok: true, usuario: { username: usuario.username } });
+    res.status(201).json({
+      ok: true,
+      usuario: { username: usuario.username },
+      ...(avisoPersistenciaVercel ? { avisoPersistencia: avisoPersistenciaVercel } : {}),
+    });
   } catch (erro) { next(erro); }
 });
 app.post('/api/auth/login', async (req, res, next) => {
   try {
     const { username, senha } = req.body || {};
     const resultado = await loginProprietario({ username, senha }, req);
-    res.json({ ok: true, ...resultado });
+    res.json({ ok: true, ...resultado, ...(avisoPersistenciaVercel ? { avisoPersistencia: avisoPersistenciaVercel } : {}) });
   } catch (erro) { next(erro); }
 });
 app.post('/api/auth/logout', async (req, res, next) => {
