@@ -1,5 +1,0 @@
-
-> api_banco_deploy@1.0.0 start
-> node src/server.js
-
-API Banco Inter (recebimento Pix) rodando em http://localhost:3001

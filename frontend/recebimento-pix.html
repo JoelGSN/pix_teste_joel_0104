@@ -1,4 +1,68 @@
-<!doctype html>Último QR Code gerado</h3>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Banco Inter - Recebimento Pix</title>
+  <link rel="stylesheet" href="css/bancoInter2.css" />
+</head>
+<body>
+  <img id="logoBancoTopo" class="logo-banco-topo" alt="" />
+  <div class="wrap">
+    <div class="topbar">
+      <div class="topbar-identidade">
+        <div>
+          <h1>Recebimento Pix</h1>
+          <p class="sub">Gere cobranças Pix após confirmar sua senha. QR Code é limpo ao fechar/sair.</p>
+        </div>
+      </div>
+      <div class="topbar-acoes">
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="nav-telas">
+      <a class="link-botao nav-ativo" href="/recebimento-pix.html">Recebimento Pix</a>
+      <a class="link-botao sec" href="/cadastro.html">Cadastro</a>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h3 style="margin:0 0 8px">Nova cobrança de recebimento</h3>
+        <p class="sub" style="margin:0 0 8px">Selecione o banco e a chave Pix cadastrados. Ao gerar, um pop-up pedirá sua senha. Se faltar cadastro, <a href="/cadastro.html">abra a tela de Cadastro</a>.</p>
+
+        <label for="selectBancoQr">Banco (cadastro)</label>
+        <select id="selectBancoQr"><option value="">Selecione um banco...</option></select>
+
+        <label for="selectChavePixQr">Chave Pix (cadastro)</label>
+        <select id="selectChavePixQr"><option value="">Selecione uma chave Pix...</option></select>
+
+        <label for="pixValor">Valor a receber (R$)</label>
+        <input id="pixValor" type="number" min="0.01" step="0.01" placeholder="10.00" />
+
+        <label for="pixDescricao">Descrição da cobrança</label>
+        <input id="pixDescricao" type="text" placeholder="Ex.: Mensalidade / Serviço / Produto" />
+
+        <button id="botaoCriarCobrancaPix" type="button">Gerar QR Code</button>
+        <button id="botaoFecharQr" class="sec" type="button">Fechar QR Code</button>
+
+        <div id="blocoProgressoQr" class="progresso-qr" style="display:none" aria-live="polite">
+          <div class="progresso-qr-topo"><span id="progressoQrEtapa">Enviando solicitação...</span><span id="progressoQrPct">0%</span></div>
+          <div class="progresso-qr-barra"><div id="progressoQrFill" class="progresso-qr-fill" style="width:0%"></div></div>
+          <div class="progresso-qr-etapas"><span data-etapa="1">1. Envio</span><span data-etapa="2">2. Pluggy/Banco</span><span data-etapa="3">3. QR Code</span></div>
+        </div>
+
+        <div id="statusPix" class="status"><span id="statusPixTexto"></span></div>
+        <div id="avisoPixConcluido" class="aviso-pix-concluido" style="display:none">Pix concluído! Pagamento confirmado.</div>
+
+
+        <div id="statusRecebedor" class="status"></div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 8px">Último QR Code gerado</h3>
         <p class="sub" style="margin:0 0 12px">A área principal exibe somente a última cobrança gerada. Ao fechar, tudo é limpo.</p>
 
         <div id="areaUltimoQrPix" class="card" style="display:none">
@@ -6,8 +70,8 @@
           <div id="ultimoQrMetaPix" class="meta"></div>
           <div id="ultimoQrUsoCadastro" class="meta" style="margin-top:6px"></div>
           <div id="ultimoQrVisualPix" style="margin:10px 0"></div>
-          <label>Pix copia-e-cola</label>
-          <textarea id="ultimoQrCopiaColaPix" readonly style="width:100%;min-height:90px;padding:10px;border-radius:10px;border:1px solid var(--border);background:#0d1530;color:var(--text);font-size:12px"></textarea>
+          <label for="ultimoQrCopiaColaPix">Pix copia e cola</label>
+          <textarea id="ultimoQrCopiaColaPix" readonly style="width:100%;min-height:90px;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--cor-fundo-controle);color:var(--cor-texto-principal);font-size:12px"></textarea>
           <div class="row" style="margin-top:8px">
             <button class="sec" id="btnCopiarCopiaColaUltimo" type="button">Copiar Pix copia e cola</button>
             <button class="sec" id="btnCopiarLinkUltimo" type="button">Copiar link</button>
@@ -16,14 +80,12 @@
         </div>
         <div id="ultimoQrVazio" class="status">Nenhum QR Code gerado ainda.</div>
 
-        
-
         <hr style="border-color:var(--border);margin:16px 0">
         <h3 style="margin:0 0 8px">Enviar por WhatsApp</h3>
-        <p class="sub" style="margin:0 0 8px">Monte a mensagem com os dados do Pix atual e envie pelo WhatsApp. O QR Code visual continua na tela; anexe a imagem do QR no WhatsApp apos baixar.</p>
-        <label for="whatsMensagemPadrao">Mensagem padrao</label>
-        <textarea id="whatsMensagemPadrao" style="width:100%;min-height:80px;padding:10px;border-radius:10px;border:1px solid var(--border);background:#0d1530;color:var(--text);font-size:12px" placeholder="Ola! Segue cobranca Pix."></textarea>
-        <label for="whatsTelefone">Telefone do destinatario (DDD ou DDI+DDD)</label>
+        <p class="sub" style="margin:0 0 8px">Monte a mensagem com os dados do Pix atual e envie pelo WhatsApp. O QR Code visual continua na tela; anexe a imagem do QR no WhatsApp após baixar.</p>
+        <label for="whatsMensagemPadrao">Mensagem padrão</label>
+        <textarea id="whatsMensagemPadrao" style="width:100%;min-height:80px;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--cor-fundo-controle);color:var(--cor-texto-principal);font-size:12px" placeholder="Olá! Segue a cobrança Pix."></textarea>
+        <label for="whatsTelefone">Telefone do destinatário (DDD ou DDI+DDD)</label>
         <input id="whatsTelefone" type="text" inputmode="tel" placeholder="(11) 99999-9999" />
         <div class="row" style="margin-top:8px">
           <button class="sec" id="btnBaixarQrWhats" type="button">Baixar QR Code</button>
@@ -32,8 +94,8 @@
         <div class="row" style="margin-top:8px">
           <button class="sec" id="btnCopiarMensagemWhats" type="button">Copiar mensagem</button>
         </div>
-        <label for="whatsPreviewMensagem" style="margin-top:10px">Previa da mensagem</label>
-        <textarea id="whatsPreviewMensagem" readonly style="width:100%;min-height:130px;padding:10px;border-radius:10px;border:1px solid var(--border);background:#0d1530;color:var(--text);font-size:12px"></textarea>
+        <label for="whatsPreviewMensagem" style="margin-top:10px">Prévia da mensagem</label>
+        <textarea id="whatsPreviewMensagem" readonly style="width:100%;min-height:130px;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--cor-fundo-controle);color:var(--cor-texto-principal);font-size:12px"></textarea>
         <button id="btnEnviarWhats" type="button">Enviar no WhatsApp</button>
         <div id="statusWhats" class="status"></div>
 
