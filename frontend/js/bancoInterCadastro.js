@@ -31,7 +31,7 @@ function aplicarPermissoesNaTela() {
   }
   const u = window.__usuarioAutenticado;
   const ehProprietario = String(u?.perfil || '') === 'PROPRIETARIO';
-  const painelImport = el('painelImportacaoBanco');
+  const painelImport = el('painelImporta??oBanco');
   if (painelImport) painelImport.style.display = ehProprietario ? 'block' : 'none';
 }
 
@@ -143,11 +143,11 @@ function renderChaves(chaves) {
     const c = chaves.find(x => x.id === id);
     if (!c) return;
     const senha = await window.pedirSenhaModal({
-      titulo: 'Confirmar remocao de chave Pix',
+      titulo: 'Confirmar remo??o de chave Pix',
       descricao: `Digite sua senha para remover a chave "${c.apelido}".`,
       textoConfirmar: 'Remover'
     });
-    if (!senha) { setStatus('statusChavePix', 'Remocao cancelada. A senha nao foi informada.'); return; }
+    if (!senha) { setStatus('statusChavePix', 'Remocao cancelada. A senha n?o foi informada.'); return; }
     try {
       await api(`/api/cadastros/chaves-pix/${encodeURIComponent(id)}`, { method: 'DELETE', body: JSON.stringify({ senhaConfirmacao: senha }) });
       setStatus('statusChavePix', 'Chave Pix removida.');
@@ -207,11 +207,11 @@ function renderBancos(bancos) {
     const b = bancos.find(x => x.id === id);
     if (!b) return;
     const senha = await window.pedirSenhaModal({
-      titulo: 'Confirmar remocao de banco',
+      titulo: 'Confirmar remo??o de banco',
       descricao: `Digite sua senha para remover o banco "${b.nomeBanco}".`,
       textoConfirmar: 'Remover'
     });
-    if (!senha) { setStatus('statusBanco', 'Remocao cancelada. A senha nao foi informada.'); return; }
+    if (!senha) { setStatus('statusBanco', 'Remocao cancelada. A senha n?o foi informada.'); return; }
     try {
       await api(`/api/cadastros/bancos/${encodeURIComponent(id)}`, { method: 'DELETE', body: JSON.stringify({ senhaConfirmacao: senha }) });
       setStatus('statusBanco', 'Banco removido.');
@@ -233,11 +233,11 @@ async function salvarChavePix() {
   const id = el('chavePixIdEdicao').value.trim();
   const payload = { apelido: el('pixApelido').value, tipo: el('pixTipo').value, chave: el('pixChave').value };
   const senha = await window.pedirSenhaModal({
-    titulo: id ? 'Confirmar edicao de chave Pix' : 'Confirmar cadastro de chave Pix',
+    titulo: id ? 'Confirmar edi??o de chave Pix' : 'Confirmar cadastro de chave Pix',
     descricao: 'Digite sua senha para confirmar esta acao.',
     textoConfirmar: id ? 'Salvar altera??es' : 'Cadastrar'
   });
-  if (!senha) { setStatus('statusChavePix', 'Acao cancelada. A senha nao foi informada.'); return; }
+  if (!senha) { setStatus('statusChavePix', 'A??o cancelada. A senha n?o foi informada.'); return; }
   setStatus('statusChavePix', id ? 'Validando senha e salvando alteracoes...' : 'Validando senha e cadastrando chave Pix...');
   try {
     const body = JSON.stringify({ ...payload, senhaConfirmacao: senha });
@@ -280,11 +280,11 @@ async function salvarBanco() {
     cidadeRecebedor: el('bancoCidade').value || 'SAO PAULO',
   };
   const senha = await window.pedirSenhaModal({
-    titulo: id ? 'Confirmar edicao de banco' : 'Confirmar cadastro de banco',
+    titulo: id ? 'Confirmar edi??o de banco' : 'Confirmar cadastro de banco',
     descricao: 'Digite sua senha para confirmar esta acao.',
     textoConfirmar: id ? 'Salvar altera??es' : 'Cadastrar'
   });
-  if (!senha) { setStatus('statusBanco', 'Acao cancelada. A senha nao foi informada.'); return; }
+  if (!senha) { setStatus('statusBanco', 'A??o cancelada. A senha n?o foi informada.'); return; }
   setStatus('statusBanco', id ? 'Validando senha e resolvendo dados na Pluggy...' : 'Validando senha e resolvendo dados na Pluggy...');
   try {
     let logoUrl;
@@ -297,7 +297,7 @@ async function salvarBanco() {
     const body = JSON.stringify(bodyObj);
     if (id) await api(`/api/cadastros/bancos/${encodeURIComponent(id)}`, { method: 'PUT', body });
     else await api('/api/cadastros/bancos', { method: 'POST', body });
-    setStatus('statusBanco', id ? 'Banco atualizado com sucesso (resolucao automatica concluida).' : 'Banco cadastrado com sucesso (resolucao automatica concluida).');
+    setStatus('statusBanco', id ? 'Banco atualizado com sucesso (resolucao automatica conclu?da).' : 'Banco cadastrado com sucesso (resolucao automatica conclu?da).');
     limparFormBanco();
     await carregarBancos();
   } catch (e) { setStatus('statusBanco', e.message, true); }
@@ -313,17 +313,17 @@ async function hardRefreshSeguro() {
 }
 async function importarBancoSqlite() {
   const u = window.__usuarioAutenticado;
-  if (String(u?.perfil || '') !== 'PROPRIETARIO') { setStatus('statusImportacaoBanco', 'Apenas o proprietario pode importar banco.', true); return; }
-  const input = el('arquivoImportacaoSqlite');
+  if (String(u?.perfil || '') !== 'PROPRIETARIO') { setStatus('statusImporta??oBanco', 'Apenas o proprietario pode importar banco.', true); return; }
+  const input = el('arquivoImporta??oSqlite');
   const file = input?.files?.[0];
-  if (!file) { setStatus('statusImportacaoBanco', 'Selecione um arquivo .sqlite/.db.', true); return; }
+  if (!file) { setStatus('statusImporta??oBanco', 'Selecione um arquivo .sqlite/.db.', true); return; }
   const senha = await window.pedirSenhaModal({
-    titulo: 'Confirmar importacao de banco',
-    descricao: 'A importacao grava dados no banco atual. Digite sua senha de proprietario.',
+    titulo: 'Confirmar importa??o de banco',
+    descricao: 'A importa??o grava dados no banco atual. Digite sua senha de proprietario.',
     textoConfirmar: 'Importar'
   });
-  if (!senha) { setStatus('statusImportacaoBanco', 'Importacao cancelada.'); return; }
-  setStatus('statusImportacaoBanco', 'Importando dados para o banco atual...');
+  if (!senha) { setStatus('statusImporta??oBanco', 'Importa??o cancelada.'); return; }
+  setStatus('statusImporta??oBanco', 'Importando dados para o banco atual...');
   try {
     const fd = new FormData();
     fd.append('senhaConfirmacao', senha);
@@ -335,12 +335,12 @@ async function importarBancoSqlite() {
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       if (resp.status === 401) { limparSessaoLocal(); window.location.replace('/login.html'); }
-      throw new Error(data.error || 'Erro na importacao.');
+      throw new Error(data.error || 'Erro na importa??o.');
     }
     const r = data.resumo || {};
-        setStatus('statusImportacaoBanco', `Importacao concluida (${r.providerDestino || 'destino'}). Importadas: ${r.totalImportadas || 0}, ignoradas: ${r.totalIgnoradas || 0}.`);
+        setStatus('statusImporta??oBanco', `Importa??o conclu?da (${r.providerDestino || 'destino'}). Importadas: ${r.totalImportadas || 0}, ignoradas: ${r.totalIgnoradas || 0}.`);
     if (input) input.value = '';
-  } catch (e) { setStatus('statusImportacaoBanco', e.message, true); }
+  } catch (e) { setStatus('statusImporta??oBanco', e.message, true); }
 }
 
 async function sair() { try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) {} limparSessaoLocal(); window.location.replace('/login.html'); }

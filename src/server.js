@@ -263,7 +263,16 @@ app.post(BANCO_INTER_CONFIG.rotas.pixCobrancas, exigirFlag('recebimento'), async
   } catch (e) { next(e); }
 });
 app.get(BANCO_INTER_CONFIG.rotas.pixCobrancas, exigirFlag('recebimento'), async (req, res, next) => {
-  try { res.json({ ok: true, cobrancas: await listarCobrancasRecebimentoPixBancoInter(req.query?.limite ?? req.query?.limit ?? 20) }); } catch (e) { next(e); }
+  try {
+    const sincronizar = String(req.query?.sincronizar || '') === '1' || String(req.query?.sincronizar || '').toLowerCase() === 'true';
+    let avisoSincronizacao = null;
+    if (sincronizar) {
+      const s = await sincronizarStatusCobrancasPendentesPixBancoInter();
+      if (Array.isArray(s?.erros) && s.erros.length) avisoSincronizacao = 'Algumas cobran?as pendentes n?o puderam ser sincronizadas agora.';
+    }
+    const cobrancas = await listarCobrancasRecebimentoPixBancoInter(req.query?.limite ?? req.query?.limit ?? 20);
+    res.json({ ok: true, cobrancas, ...(avisoSincronizacao ? { avisoSincronizacao } : {}) });
+  } catch (e) { next(e); }
 });
 app.post(BANCO_INTER_CONFIG.rotas.pixCobrancaAtualizar, exigirFlag('recebimento'), async (req, res, next) => {
   try { res.json({ ok: true, cobranca: await atualizarStatusCobrancaRecebimentoPixBancoInter(req.params.id) }); } catch (e) { next(e); }

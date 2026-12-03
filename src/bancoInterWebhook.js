@@ -7,7 +7,7 @@
 
 import crypto from 'node:crypto';
 import { all, get, run } from './db.js';
-import { atualizarStatusCobrancaRecebimentoPixBancoInter } from './bancoInterPix.js';
+import { atualizarStatusCobrancaRecebimentoPixBancoInter, sincronizarStatusCobrancasPendentesPixBancoInter } from './bancoInterPix.js';
 
 function obterChaveSecreta(secret, { permitirWhsecBase64 = true } = {}) {
   const texto = typeof secret === 'string' ? secret.trim() : '';
@@ -211,6 +211,9 @@ export function validarAssinaturaWebhookBancoInter({
 const EVENTOS_WEBHOOK_SUPORTADOS = new Set([
   'item/created',
   'item/updated',
+  'item/waiting_user_input',
+  'item/login_succeeded',
+  'connector/status_updated',
   'transactions/created',
   'transactions/updated',
   'transactions/deleted',
@@ -374,6 +377,25 @@ export async function processarEventoWebhookBancoInter({
   }
 
   const suportado = ehEventoWebhookSuportado(eventoNormalizado);
+  const eventosReconciliacao = new Set(['item/updated', 'connector/status_updated', 'transactions/created', 'transactions/updated', 'transactions/deleted']);
+  if (suportado && eventosReconciliacao.has(eventoNormalizado)) {
+    try {
+      const sincronizacao = await sincronizarStatusCobrancasPendentesPixBancoInter();
+      const statusFinal = (Array.isArray(sincronizacao?.erros) && sincronizacao.erros.length) ? 'PROCESSADO_COM_AVISO' : 'PROCESSADO';
+      await run(
+        'UPDATE eventos_webhook_banco_inter SET status_processamento = ?, processado_em = ?, detalhes_processamento_json = ? WHERE id = ?',
+        [statusFinal, new Date().toISOString(), JSON.stringify({ tipo: 'evento_suportado_reconciliacao', evento: eventoNormalizado, paymentRequestIdAusente: !paymentRequestId, sincronizacao: { total: sincronizacao?.total ?? 0, consultadas: sincronizacao?.consultadas ?? 0, atualizadas: sincronizacao?.atualizadas ?? 0, erros: Array.isArray(sincronizacao?.erros) ? sincronizacao.erros.length : 0 } }), registro.id]
+      );
+      return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento: statusFinal } };
+    } catch {
+      await run(
+        'UPDATE eventos_webhook_banco_inter SET status_processamento = ?, processado_em = ?, detalhes_processamento_json = ? WHERE id = ?',
+        ['ERRO', new Date().toISOString(), JSON.stringify({ tipo: 'evento_suportado_reconciliacao', evento: eventoNormalizado, erro: 'falha_reconciliacao_segura' }), registro.id]
+      );
+      return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento: 'ERRO' } };
+    }
+  }
+
   const statusFinal = suportado ? 'PROCESSADO' : 'RECEBIDO';
   await run(
     'UPDATE eventos_webhook_banco_inter SET status_processamento = ?, processado_em = ?, detalhes_processamento_json = ? WHERE id = ?',

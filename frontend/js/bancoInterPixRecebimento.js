@@ -410,7 +410,7 @@ function renderizarHistorico() {
     setStatusPix(estadoPix.avisoSincronizacao, { erro: false });
   }
   if (!lista.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">Nenhum registro.</td></tr>'; return; }
-  tbody.innerHTML = lista.map(c => `<tr><td style="font-size:11px;word-break:break-all">${c.id || '-'}</td><td>${formatarDataHoraBR(c.criadoEm)}</td><td>${statusExibicao(c.statusExibicao || c.status, c.concluidoEm)} ${badgeStatusHtml(c.statusExibicao || c.status, c.concluidoEm)}</td><td>${formatarMoeda(c.valor)}</td><td>${c.concluidoEm ? formatarDataHoraBR(c.concluidoEm) : '-'}</td></tr>`).join('');
+  tbody.innerHTML = lista.map(c => `<tr><td style="font-size:11px;word-break:break-all">${c.id || '-'}</td><td>${formatarDataHoraBR(c.criadoEm)}</td><td>${badgeStatusHtml(c.statusExibicao || c.status, c.concluidoEm)}</td><td>${formatarMoeda(c.valor)}</td><td>${c.concluidoEm ? formatarDataHoraBR(c.concluidoEm) : '-'}</td></tr>`).join('');
 }
 
 async function carregarCobrancasPix({ silencioso = false, sincronizar = false, origemHistorico = false } = {}) {
@@ -422,12 +422,17 @@ async function carregarCobrancasPix({ silencioso = false, sincronizar = false, o
     estadoPix.erroHistorico = null;
     estadoPix.avisoSincronizacao = String(r.avisoSincronizacao || '').trim() || null;
     renderizarHistorico();
+    if (!silencioso && estadoPix.avisoSincronizacao) setStatusPix(estadoPix.avisoSincronizacao, { erro: false });
     const atual = estadoPix.ultimaCobranca;
     if (atual?.id) {
       const encontrada = estadoPix.cobrancas.find((c) => c.id === atual.id);
       if (encontrada) {
         estadoPix.ultimaCobranca = { ...atual, ...encontrada };
         renderizarUltimoQrCode(estadoPix.ultimaCobranca);
+        if (statusPago(encontrada.status, encontrada.concluidoEm) && !statusExpirado(encontrada.status)) {
+          mostrarAvisoPixConcluido(true);
+          pararPollingStatusPix();
+        }
       }
     }
     return estadoPix.cobrancas;
