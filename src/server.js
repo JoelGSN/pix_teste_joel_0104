@@ -11,16 +11,15 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import { fileURLToPath } from 'node:url';
 
-import { initDb, closeDb, dbInfo } from './db.js';
+import { initDb, closeDb } from './db.js';
 import { BANCO_INTER_CONFIG, obterUrlLocal, obterConfigWebhookBancoInter } from './config/bancoInterConfig.js';
 import { validarAssinaturaWebhookBancoInter, processarEventoWebhookBancoInter, extrairNomeEventoWebhookBancoInter, listarEventosWebhookBancoInter, ehEventoWebhookSuportado } from './bancoInterWebhook.js';
 import { obterCredenciaisPluggy } from './config/bancoInterConfig.js';
 import { autenticarSessao } from './middleware/autenticarSessao.js';
 import { exigirFlag, exigirQualquerFlag } from './middleware/autorizarFlag.js';
 import { obterStatusCadastroProprietario, cadastrarProprietario, loginProprietario, revogarSessao, extrairTokenSessao, validarSessaoPorToken, confirmarSenhaUsuario, extrairIp } from './auth.js';
-import { obterOuCriarRecebedorPixBancoInter, atualizarStatusCobrancaRecebimentoPixBancoInter, listarCobrancasRecebimentoPixBancoInter, gerarCobrancaRecebimentoPixComAtualizacaoInteligente, obterCobrancaRecebimentoPixPorId, sincronizarStatusCobrancasPendentesPixBancoInter } from './bancoInterPix.js';
+import { obterOuCriarRecebedorPixBancoInter, atualizarStatusCobrancaRecebimentoPixBancoInter, listarCobrancasRecebimentoPixBancoInter, gerarCobrancaRecebimentoPixComAtualizacaoInteligente } from './bancoInterPix.js';
 import { listarChavesPix, criarChavePix, atualizarChavePix, removerChavePix, listarBancosCadastrados, criarBancoCadastrado, atualizarBancoCadastrado, removerBancoCadastrado, obterBancoCadastradoPorId } from './cadastrosPixBancos.js';
-import { importarSqliteDeBuffer } from './importacaoBancoSqlite.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -56,19 +55,10 @@ const uploadLogoBanco = multer({
   limits: { fileSize: 2 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (LOGO_MIME_EXT[file.mimetype]) return cb(null, true);
-    return cb(Object.assign(new Error('Tipo de imagem invÃ¡lido. Use PNG, JPEG, WEBP ou SVG.'), { status: 400 }));
+    return cb(Object.assign(new Error('Tipo de imagem inválido. Use PNG, JPEG, WEBP ou SVG.'), { status: 400 }));
   },
 });
 
-const uploadImportacaoDb = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 100 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const nome = String(file.originalname || '').toLowerCase();
-    if (nome.endsWith('.sqlite') || nome.endsWith('.db') || file.mimetype === 'application/octet-stream' || file.mimetype === 'application/x-sqlite3') return cb(null, true);
-    return cb(Object.assign(new Error('Arquivo invalido. Envie um .sqlite/.db.'), { status: 400 }));
-  },
-});
 function uploadLogoBancoMiddleware(req, res, next) {
   garantirDirUploadsBancos();
   uploadLogoBanco.single('logo')(req, res, (err) => {
@@ -78,22 +68,6 @@ function uploadLogoBancoMiddleware(req, res, next) {
   });
 }
 
-function exigirProprietario(req, res, next) {
-  const u = req.usuarioAutenticado;
-  if (!u) return res.status(401).json({ ok: false, error: 'Autenticacao necessaria.' });
-  if (String(u.perfil) !== 'PROPRIETARIO') {
-    return res.status(403).json({ ok: false, error: 'Acesso restrito ao proprietario.', codigo: 'APENAS_PROPRIETARIO' });
-  }
-  return next();
-}
-
-function uploadImportacaoDbMiddleware(req, res, next) {
-  uploadImportacaoDb.single('arquivoSqlite')(req, res, (err) => {
-    if (!err) return next();
-    if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ ok: false, error: 'Arquivo SQLite excede o limite permitido.' });
-    return next(err);
-  });
-}
 function removerArquivoLogo(relPath) {
   const rel = String(relPath || '').trim();
   if (!rel.startsWith('/uploads/bancos/')) return;
@@ -118,7 +92,7 @@ function validarAssinaturaImagem(filePath, mimetype) {
 function validarLogoUrlBanco(logoUrl) {
   const v = String(logoUrl || '').trim();
   if (!v) return null;
-  if (!/^\/uploads\/bancos\/[a-zA-Z0-9._-]+$/.test(v)) throw Object.assign(new Error('logoUrl invÃ¡lida.'), { status: 400 });
+  if (!/^\/uploads\/bancos\/[a-zA-Z0-9._-]+$/.test(v)) throw Object.assign(new Error('logoUrl inválida.'), { status: 400 });
   return v;
 }
 
@@ -142,16 +116,15 @@ if (ehVercel) {
 }
 app.use(express.static(caminhoFrontend));
 
-const avisoPersistenciaVercel = (ehVercel && !dbInfo.persistente)
-  ? 'Vercel sem banco persistente (TURSO_DATABASE_URL): SQLite em /tmp e efemero. Login/usuarios podem sumir entre requisicoes.'
+const avisoPersistenciaVercel = (ehVercel && !String(process.env.DATABASE_URL || '').trim())
+  ? 'Vercel sem DATABASE_URL: SQLite em /tmp e efemero. Login/usuarios podem sumir entre requisicoes.'
   : null;
 
 app.get(BANCO_INTER_CONFIG.rotas.health, (_req, res) => res.json({
   ok: true,
   banco: BANCO_INTER_CONFIG.banco.codigo,
   modulo: 'recebimento-pix',
-  persistencia: dbInfo.provider,
-  persistente: dbInfo.persistente,
+  persistencia: String(process.env.DATABASE_URL || '').trim() ? 'database_url_configurada' : (ehVercel ? 'sqlite_tmp_efemero' : 'sqlite_local'),
 }));
 
 app.get('/api/auth/status', async (req, res, next) => {
@@ -166,18 +139,14 @@ app.post('/api/auth/cadastro', async (req, res, next) => {
   try {
     const { username, senha } = req.body || {};
     const usuario = await cadastrarProprietario({ username, senha });
-    res.status(201).json({
-      ok: true,
-      usuario: { username: usuario.username },
-      ...(avisoPersistenciaVercel ? { avisoPersistencia: avisoPersistenciaVercel } : {}),
-    });
+    res.status(201).json({ ok: true, usuario: { username: usuario.username } });
   } catch (erro) { next(erro); }
 });
 app.post('/api/auth/login', async (req, res, next) => {
   try {
     const { username, senha } = req.body || {};
     const resultado = await loginProprietario({ username, senha }, req);
-    res.json({ ok: true, ...resultado, ...(avisoPersistenciaVercel ? { avisoPersistencia: avisoPersistenciaVercel } : {}) });
+    res.json({ ok: true, ...resultado });
   } catch (erro) { next(erro); }
 });
 app.post('/api/auth/logout', async (req, res, next) => {
@@ -193,7 +162,7 @@ app.use((req, res, next) => {
 
 app.get('/api/auth/me', async (req, res) => {
   const u = req.usuarioAutenticado;
-  if (!u) return res.status(401).json({ ok: false, error: 'NÃ£o autenticado.' });
+  if (!u) return res.status(401).json({ ok: false, error: 'Não autenticado.' });
   res.json({ ok: true, usuario: { username: u.username, perfil: u.perfil, nomeExibicao: u.nomeExibicao || u.username, flags: u.flags } });
 });
 
@@ -221,11 +190,14 @@ app.post(BANCO_INTER_CONFIG.rotas.webhookBancoInter, async (req, res) => {
       try {
         await processarEventoWebhookBancoInter({ evento, payload: req.body, headers: req.headers, assinaturaValida: false, formato: resultadoValidacao.formato || null, provedor: resultadoValidacao.provedor || 'DESCONHECIDO', clientIdEsperado });
       } catch { /* resposta segura */ }
-      return res.status(resultadoValidacao.status || 401).json({ ok: false, error: resultadoValidacao.erro || 'Assinatura de webhook invÃ¡lida.' });
+      return res.status(resultadoValidacao.status || 401).json({ ok: false, error: resultadoValidacao.erro || 'Assinatura de webhook inv?lida.' });
     }
-    const resultado = await processarEventoWebhookBancoInter({ evento, payload: req.body, headers: req.headers, assinaturaValida: true, formato: resultadoValidacao.formato || null, provedor: resultadoValidacao.provedor || 'DESCONHECIDO', clientIdEsperado });
-    console.log('[webhook-pluggy] evento recebido e validado', { evento, suportado: ehEventoWebhookSuportado(evento), provedor: resultadoValidacao.provedor || 'PLUGGY', duplicado: Boolean(resultado?.duplicado) });
-    return res.status(200).json({ ok: true, recebido: true, duplicado: Boolean(resultado?.duplicado), eventoSuportado: ehEventoWebhookSuportado(evento) });
+    const resultado = await processarEventoWebhookBancoInter({ evento, payload: req.body, headers: req.headers, assinaturaValida: true, formato: resultadoValidacao.formato || null, provedor: resultadoValidacao.provedor || 'PLUGGY', clientIdEsperado });
+    if (resultado?.ok === false && Number(resultado?.status) === 401) {
+      return res.status(401).json({ ok: false, error: resultado?.erro || 'Assinatura de webhook inv?lida.' });
+    }
+    console.log('[webhook-pluggy] evento recebido e validado', { evento, suportado: ehEventoWebhookSuportado(evento), provedor: resultadoValidacao.provedor || 'PLUGGY', duplicado: Boolean(resultado?.duplicado), ignorado: Boolean(resultado?.ignorado) });
+    return res.status(200).json({ ok: true, recebido: true, duplicado: Boolean(resultado?.duplicado), ignorado: Boolean(resultado?.ignorado), eventoSuportado: ehEventoWebhookSuportado(evento) });
   } catch (_erro) {
     return res.status(500).json({ ok: false, error: 'Erro interno ao processar webhook do Banco Inter.' });
   }
@@ -234,7 +206,7 @@ app.get(BANCO_INTER_CONFIG.rotas.webhookEventos, async (req, res, next) => {
   try { res.json({ ok: true, eventos: await listarEventosWebhookBancoInter(req.query?.limite ?? req.query?.limit ?? 20) }); } catch (e) { next(e); }
 });
 
-// Cadastros (necessÃ¡rios para recebimento)
+// Cadastros (necessários para recebimento)
 app.get(BANCO_INTER_CONFIG.rotas.cadastrosChavesPix, exigirQualquerFlag(['cadastros', 'recebimento']), async (_req, res, next) => {
   try { res.json({ ok: true, chaves: await listarChavesPix() }); } catch (e) { next(e); }
 });
@@ -256,9 +228,9 @@ app.post('/api/cadastros/bancos/logo', exigirFlag('cadastros'), uploadLogoBancoM
     const senhaConfirmacao = String(req.body?.senhaConfirmacao || req.headers['x-confirm-password'] || '');
     if (!senhaConfirmacao) { if (req.file?.filename) removerArquivoLogo(`/uploads/bancos/${req.file.filename}`); return res.status(400).json({ ok: false, error: 'Confirme sua senha para enviar a logo.' }); }
     await confirmarSenhaUsuario(req.usuarioAutenticado.id, senhaConfirmacao);
-    if (!req.file) return res.status(400).json({ ok: false, error: 'Selecione um arquivo de imagem vÃ¡lido.' });
+    if (!req.file) return res.status(400).json({ ok: false, error: 'Selecione um arquivo de imagem válido.' });
     const abs = path.join(caminhoUploadsBancos, req.file.filename);
-    if (!validarAssinaturaImagem(abs, req.file.mimetype)) { removerArquivoLogo(`/uploads/bancos/${req.file.filename}`); return res.status(400).json({ ok: false, error: 'Arquivo invÃ¡lido ou nÃ£o Ã© uma imagem suportada.' }); }
+    if (!validarAssinaturaImagem(abs, req.file.mimetype)) { removerArquivoLogo(`/uploads/bancos/${req.file.filename}`); return res.status(400).json({ ok: false, error: 'Arquivo inválido ou não é uma imagem suportada.' }); }
     res.status(201).json({ ok: true, logoUrl: `/uploads/bancos/${req.file.filename}` });
   } catch (e) { if (req.file?.filename) removerArquivoLogo(`/uploads/bancos/${req.file.filename}`); next(e); }
 });
@@ -282,7 +254,7 @@ app.post(BANCO_INTER_CONFIG.rotas.pixRecebedor, exigirFlag('recebimento'), async
 app.post(BANCO_INTER_CONFIG.rotas.pixCobrancas, exigirFlag('recebimento'), async (req, res, next) => {
   try {
     const { valor, descricao, bancoId, chavePixId, senhaConfirmacao } = req.body || {};
-    if (!String(senhaConfirmacao || '')) return res.status(400).json({ ok: false, error: 'Confirme sua senha para gerar cobranÃ§a/recebimento.' });
+    if (!String(senhaConfirmacao || '')) return res.status(400).json({ ok: false, error: 'Confirme sua senha para gerar cobrança/recebimento.' });
     await confirmarSenhaUsuario(req.usuarioAutenticado.id, senhaConfirmacao);
     if (!String(bancoId || '').trim()) return res.status(400).json({ ok: false, error: 'Selecione um banco cadastrado para gerar o QR Code.' });
     if (!String(chavePixId || '').trim()) return res.status(400).json({ ok: false, error: 'Selecione uma chave Pix cadastrada para gerar o QR Code.' });
@@ -291,48 +263,10 @@ app.post(BANCO_INTER_CONFIG.rotas.pixCobrancas, exigirFlag('recebimento'), async
   } catch (e) { next(e); }
 });
 app.get(BANCO_INTER_CONFIG.rotas.pixCobrancas, exigirFlag('recebimento'), async (req, res, next) => {
-  try {
-    const sincronizar = String(req.query?.sincronizar ?? '0').trim() === '1';
-    let avisoSincronizacao = null;
-    if (sincronizar) {
-      try {
-        await sincronizarStatusCobrancasPendentesPixBancoInter();
-      } catch (e) {
-        console.warn('[api] sincronizacao cobrancas falhou (best-effort):', e?.message || e);
-        avisoSincronizacao = 'Nao foi possivel sincronizar status pendentes agora; exibindo historico local.';
-      }
-    }
-    const cobrancas = await listarCobrancasRecebimentoPixBancoInter(req.query?.limite ?? req.query?.limit ?? 20);
-    res.json({ ok: true, cobrancas, ...(avisoSincronizacao ? { avisoSincronizacao } : {}) });
-  } catch (e) { next(e); }
+  try { res.json({ ok: true, cobrancas: await listarCobrancasRecebimentoPixBancoInter(req.query?.limite ?? req.query?.limit ?? 20) }); } catch (e) { next(e); }
 });
 app.post(BANCO_INTER_CONFIG.rotas.pixCobrancaAtualizar, exigirFlag('recebimento'), async (req, res, next) => {
   try { res.json({ ok: true, cobranca: await atualizarStatusCobrancaRecebimentoPixBancoInter(req.params.id) }); } catch (e) { next(e); }
-});
-
-app.get('/api/pix/cobrancas/:id', exigirFlag('recebimento'), async (req, res, next) => {
-  try {
-    const consultar = String(req.query?.consultar ?? '0').trim() === '1';
-    const id = String(req.params.id || '').trim();
-    const cobranca = consultar
-      ? await atualizarStatusCobrancaRecebimentoPixBancoInter(id)
-      : await obterCobrancaRecebimentoPixPorId(id);
-    res.json({ ok: true, cobranca });
-  } catch (e) { next(e); }
-});
-
-// Importacao de banco SQLite -> destino atual (Turso/SQLite). SOMENTE PROPRIETARIO.
-app.post('/api/admin/importar-banco-sqlite', exigirProprietario, uploadImportacaoDbMiddleware, async (req, res, next) => {
-  try {
-    const senhaConfirmacao = String(req.body?.senhaConfirmacao || req.headers['x-confirm-password'] || '');
-    if (!senhaConfirmacao) return res.status(400).json({ ok: false, error: 'Confirme sua senha para importar o banco.' });
-    await confirmarSenhaUsuario(req.usuarioAutenticado.id, senhaConfirmacao);
-    if (!req.file?.buffer) return res.status(400).json({ ok: false, error: 'Selecione um arquivo .sqlite para importar.' });
-
-    const resumo = await importarSqliteDeBuffer(req.file.buffer, req.file.originalname || 'import.sqlite');
-            try { await (await import('./auditoria.js')).registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'IMPORTACAO_BANCO_SQLITE', detalhe: `provider=${resumo.providerDestino};importadas=${resumo.totalImportadas};ignoradas=${resumo.totalIgnoradas}` }); } catch {}
-    res.json({ ok: true, resumo });
-  } catch (e) { next(e); }
 });
 
 // Erro central
@@ -345,9 +279,9 @@ app.use((erro, _req, res, _next) => {
   if (status === 500 && ehErroRede) status = 503;
   const detalhesPublicos = Array.isArray(erro?.detalhesPublicos) ? erro.detalhesPublicos : null;
   let mensagemSegura;
-  if (status >= 400 && status < 500) mensagemSegura = [mensagemOriginal || 'RequisiÃ§Ã£o invÃ¡lida', codigoDescricao].filter(Boolean).join(' | ');
-  else if (status === 503) mensagemSegura = 'ServiÃ§o externo indisponÃ­vel no momento (Pluggy/Banco Inter). Tente novamente em instantes.';
-  else mensagemSegura = 'Erro interno ao processar a solicitaÃ§Ã£o.';
+  if (status >= 400 && status < 500) mensagemSegura = [mensagemOriginal || 'Requisição inválida', codigoDescricao].filter(Boolean).join(' | ');
+  else if (status === 503) mensagemSegura = 'Serviço externo indisponível no momento (Pluggy/Banco Inter). Tente novamente em instantes.';
+  else mensagemSegura = 'Erro interno ao processar a solicitação.';
   console.error('[api-banco-deploy]', { status, mensagem: mensagemOriginal || String(erro), codigoDescricao: codigoDescricao || null });
   const corpo = { error: mensagemSegura };
   if (detalhesPublicos && detalhesPublicos.length > 0) corpo.detalhes = detalhesPublicos;
@@ -376,12 +310,3 @@ if (ehExecucaoDireta && !rodandoNaVercel) {
   process.on('SIGINT', () => { void encerrarServidor('SIGINT'); });
   process.on('SIGTERM', () => { void encerrarServidor('SIGTERM'); });
 }
-
-
-
-
-
-
-
-
-

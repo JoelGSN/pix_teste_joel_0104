@@ -260,22 +260,29 @@ export function extrairEventIdWebhook({ headers = {}, payload = {}, formato, val
 }
 
 export function extrairPaymentRequestIdWebhook(payload = {}) {
-  const direto = String(
-    payload?.paymentRequestId
-    || payload?.payment_request_id
-    || payload?.data?.paymentRequestId
-    || payload?.data?.payment_request_id
-    || payload?.data?.id
-    || payload?.paymentRequest?.id
-    || ''
-  ).trim();
-  if (direto) return direto;
-  // Fallback defensivo: procura chave paymentRequestId/id em objeto raso
+  const candidatos = [
+    payload?.paymentRequestId,
+    payload?.payment_request_id,
+    payload?.paymentRequest?.id,
+    payload?.data?.paymentRequestId,
+    payload?.data?.payment_request_id,
+    payload?.data?.paymentRequest?.id,
+    payload?.data?.id,
+    payload?.id,
+  ];
+  for (const c of candidatos) { const v = String(c || '').trim(); if (v) return v; }
   try {
     const txt = JSON.stringify(payload || {});
-    const m = txt.match(/"paymentRequestId"\s*:\s*"([^"]+)"/i) || txt.match(/"payment_request_id"\s*:\s*"([^"]+)"/i);
+    const m = txt.match(/"paymentRequestId"s*:s*"([^"]+)"/i) || txt.match(/"payment_request_id"s*:s*"([^"]+)"/i);
     return m ? String(m[1]).trim() : null;
   } catch { return null; }
+}
+
+export function extrairReferenciaCobrancaWebhook(payload = {}) {
+  return {
+    paymentRequestId: extrairPaymentRequestIdWebhook(payload),
+    paymentIntentId: String(payload?.paymentIntentId || payload?.payment_intent_id || payload?.data?.paymentIntentId || '').trim() || null,
+  };
 }
 
 export async function registrarEventoWebhookBancoInter({
@@ -307,15 +314,17 @@ export async function processarEventoWebhookBancoInter({
 }) {
   const headersNormalizados = normalizarHeaders(headers);
   const clientIdRecebido = obterClientIdWebhook(headersNormalizados, payload);
-  const paymentRequestId = extrairPaymentRequestIdWebhook(payload);
+  const { paymentRequestId, paymentIntentId } = extrairReferenciaCobrancaWebhook(payload);
   const eventId = eventIdExterno || extrairEventIdWebhook({ headers: headersNormalizados, payload, formato });
+  const statusPayload = String(payload?.status || payload?.data?.status || '').trim() || null;
 
   if (assinaturaValida && provedor === 'PLUGGY' && clientIdEsperado && clientIdRecebido && clientIdRecebido !== String(clientIdEsperado).trim()) {
     const registro = await registrarEventoWebhookBancoInter({
-      evento, payload, assinaturaValida: false, provedor, eventIdExterno: eventId, paymentRequestId,
-      statusProcessamento: 'IGNORADO_INVALIDO', assinaturaFormato: formato, detalhesProcessamento: { motivo: 'client_id_divergente' },
+      evento, payload, assinaturaValida: true, provedor, eventIdExterno: eventId, paymentRequestId,
+      statusProcessamento: 'IGNORADO_CLIENT_ID_DIVERGENTE', assinaturaFormato: formato,
+      detalhesProcessamento: { motivo: 'client_id_divergente' },
     });
-    return { ok: false, status: 401, erro: 'Webhook inválido.', duplicado: false, registro };
+    return { ok: true, ignorado: true, motivo: 'client_id_divergente', duplicado: false, registro };
   }
 
   if (assinaturaValida && eventId) {
@@ -331,46 +340,48 @@ export async function processarEventoWebhookBancoInter({
   const registro = await registrarEventoWebhookBancoInter({
     evento, payload, assinaturaValida, provedor, eventIdExterno: eventId, paymentRequestId,
     statusProcessamento: assinaturaValida ? 'RECEBIDO' : 'IGNORADO_INVALIDO', assinaturaFormato: formato,
-    detalhesProcessamento: assinaturaValida ? null : { motivo: 'assinatura_invalida' },
+    detalhesProcessamento: assinaturaValida ? { paymentIntentId, statusPayload } : { motivo: 'assinatura_invalida' },
   });
 
-  if (!assinaturaValida) return { ok: false, status: 401, erro: 'Assinatura de webhook inválida.', duplicado: false, registro };
+  if (!assinaturaValida) return { ok: false, status: 401, erro: 'Assinatura de webhook inv?lida.', duplicado: false, registro };
 
-    // Processamento seguro: para payment_request/updated, consulta Pluggy e atualiza por validacao forte.
-  if (evento === 'payment_request/updated' && paymentRequestId) {
+  const eventoNormalizado = String(evento || '').trim();
+  const ehEventoPagamento = ['payment_request/updated', 'payment_intent/completed', 'payment_intent/error'].includes(eventoNormalizado);
+  if (ehEventoPagamento && paymentRequestId) {
     try {
       const cobranca = await atualizarStatusCobrancaRecebimentoPixBancoInter(paymentRequestId);
       await run(
         'UPDATE eventos_webhook_banco_inter SET status_processamento = ?, processado_em = ?, detalhes_processamento_json = ? WHERE id = ?',
-        ['PROCESSADO', new Date().toISOString(), JSON.stringify({ paymentRequestId, acao: 'atualizada_via_pluggy', status: cobranca?.status, concluidoEm: cobranca?.concluidoEm || null }), registro.id]
+        ['PROCESSADO', new Date().toISOString(), JSON.stringify({ paymentRequestId, paymentIntentId, evento: eventoNormalizado, acao: 'atualizada_via_pluggy', status: cobranca?.status, concluidoEm: cobranca?.concluidoEm || null }), registro.id]
       );
-      return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento: 'PROCESSADO' }, cobrancaAtualizada: { id: cobranca?.id, status: cobranca?.status, concluidoEm: cobranca?.concluidoEm || null } };
+      return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento: 'PROCESSADO' } };
     } catch (erro) {
+      const semCobrancaLocal = Number(erro?.status) === 404;
+      const statusProcessamento = semCobrancaLocal ? 'IGNORADO_SEM_COBRANCA' : 'ERRO';
       await run(
         'UPDATE eventos_webhook_banco_inter SET status_processamento = ?, processado_em = ?, detalhes_processamento_json = ? WHERE id = ?',
-        ['ERRO', new Date().toISOString(), JSON.stringify({ paymentRequestId, erro: 'falha_processamento_seguro' }), registro.id]
+        [statusProcessamento, new Date().toISOString(), JSON.stringify({ paymentRequestId, paymentIntentId, evento: eventoNormalizado, erro: semCobrancaLocal ? 'cobranca_nao_encontrada' : 'falha_processamento_seguro' }), registro.id]
       );
-      return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento: 'ERRO' } };
+      return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento } };
     }
   }
+  if (ehEventoPagamento && !paymentRequestId) {
+    await run(
+      'UPDATE eventos_webhook_banco_inter SET status_processamento = ?, processado_em = ?, detalhes_processamento_json = ? WHERE id = ?',
+      ['IGNORADO_SEM_REFERENCIA', new Date().toISOString(), JSON.stringify({ evento: eventoNormalizado, motivo: 'paymentRequestId_ausente' }), registro.id]
+    );
+    return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento: 'IGNORADO_SEM_REFERENCIA' } };
+  }
 
-  // Eventos de item/transações: registrar auditoria segura (sem processar payload sensível).
-  const suportado = ehEventoWebhookSuportado(evento);
+  const suportado = ehEventoWebhookSuportado(eventoNormalizado);
   const statusFinal = suportado ? 'PROCESSADO' : 'RECEBIDO';
-  const detalhes = suportado
-    ? { tipo: 'evento_suportado', evento }
-    : { tipo: 'evento_nao_mapeado', evento };
   await run(
     'UPDATE eventos_webhook_banco_inter SET status_processamento = ?, processado_em = ?, detalhes_processamento_json = ? WHERE id = ?',
-    [statusFinal, new Date().toISOString(), JSON.stringify(detalhes), registro.id]
+    [statusFinal, new Date().toISOString(), JSON.stringify({ tipo: suportado ? 'evento_suportado' : 'evento_nao_mapeado', evento: eventoNormalizado }), registro.id]
   );
   return { ok: true, duplicado: false, registro: { ...registro, statusProcessamento: statusFinal } };
 }
 
-/*
-  FUNÇÃO: listarEventosWebhookBancoInter
-  - Lista eventos de webhook salvos no SQLite (mais recentes primeiro).
-*/
 export async function listarEventosWebhookBancoInter(limite = 20) {
   const limiteNumero = Number(limite);
   const limiteSeguro = Number.isInteger(limiteNumero)

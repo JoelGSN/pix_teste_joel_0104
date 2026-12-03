@@ -174,7 +174,7 @@ export async function consultarInstituicaoPorIspbPluggy(ispb, apiKeyFornecida) {
 export async function consultarInstituicaoBancoInterPluggy(apiKeyFornecida) {
   const config = obterConfigPixRecebedorBancoInter();
   const ispb = String(config?.ispb || '').replace(/\D/g, '');
-  if (!ispb) throw criarErroSeguro('ISPB nço configurado para consulta de institui��ço.', 400);
+  if (!ispb) throw criarErroSeguro('ISPB nǜo configurado para consulta de institui��ǜo.', 400);
   return consultarInstituicaoPorIspbPluggy(ispb, apiKeyFornecida);
 }
 
@@ -217,11 +217,11 @@ export async function obterOuCriarRecebedorPixBancoInter({ bancoId } = {}) {
   }
   const config = obterConfigPixRecebedorBancoInter();
   if (config.recipientId) {
-    return { recipientId: config.recipientId, origem: 'env', tipoCadastro: 'existente', configuradoNoEnv: true, mensagem: 'Recebedor já configurado no .env (compatibilidade).' };
+    return { recipientId: config.recipientId, origem: 'env', tipoCadastro: 'existente', configuradoNoEnv: true, mensagem: 'Recebedor jǭ configurado no .env (compatibilidade).' };
   }
   const apiKey = await autenticarPluggyPagamentos();
   const ispb = String(config.ispb || '').replace(/\D/g, '');
-  if (!ispb) throw criarErroSeguro('ISPB nço configurado para o recebedor legado (.env).', 400);
+  if (!ispb) throw criarErroSeguro('ISPB nǜo configurado para o recebedor legado (.env).', 400);
   const inst = await consultarInstituicaoPorIspbPluggy(ispb, apiKey);
   const payload = {
     name: normalizarTextoEmv(config?.recebedorNome || config?.titularNome || 'RECEBEDOR', 25) || 'RECEBEDOR',
@@ -307,13 +307,13 @@ function extrairDadosQrPixDaRespostaPluggy(pluggyReq) {
 
 /*
   =========================
-  BR CODE (EMVCo) - Gera��ço local de Pix copia-e-cola
+  BR CODE (EMVCo) - Gera��ǜo local de Pix copia-e-cola
   =========================
-  Padrço BACEN/EMV: ID(2) + TAM(2) + VALOR. Tamanhos sempre calculados dinamicamente.
+  Padrǜo BACEN/EMV: ID(2) + TAM(2) + VALOR. Tamanhos sempre calculados dinamicamente.
 */
 function emvCampo(id, valor) {
   const texto = String(valor ?? '');
-  // EMV usa tamanho com 2 d��gitos; se passar de 99, limita para manter formato TLV válido.
+  // EMV usa tamanho com 2 d��gitos; se passar de 99, limita para manter formato TLV vǭlido.
   const valorSeguro = texto.length > 99 ? texto.slice(0, 99) : texto;
   const tamanho = String(valorSeguro.length).padStart(2, '0');
   return `${id}${tamanho}${valorSeguro}`;
@@ -349,7 +349,7 @@ function normalizarTxid(txid, { estaticoLocal = false } = {}) {
   return limpo.padEnd(25, '0');
 }
 
-// CRC16-CCITT (padrço BR Code): poly 0x1021, init 0xFFFF, sem refin/refout/xorout.
+// CRC16-CCITT (padrǜo BR Code): poly 0x1021, init 0xFFFF, sem refin/refout/xorout.
 function calcularCrc16Ccitt(payloadCom6304) {
   const bytes = Buffer.from(String(payloadCom6304 ?? ''), 'utf8');
   let crc = 0xffff;
@@ -377,12 +377,12 @@ function gerarPixCopiaEColaBrCode({ chavePix, valor, descricao, nomeRecebedor, c
   const chave = String(chavePix || '').trim();
   if (!chave) return null;
 
-  // Nome até 25 e cidade até 15; cidade nço corta palavra no meio. Maiúsculas via normalizarTextoEmv.
+  // Nome atǸ 25 e cidade atǸ 15; cidade nǜo corta palavra no meio. Maiǧsculas via normalizarTextoEmv.
   const nome = normalizarTextoEmv(nomeRecebedor, 25, { cortarPalavra: true }) || 'RECEBEDOR';
   const cidade = normalizarTextoEmv(cidadeRecebedor, 15, { cortarPalavra: false }) || 'SAO PAULO';
   const valorNum = Number(valor);
   const valorFmt = Number.isFinite(valorNum) && valorNum > 0 ? valorNum.toFixed(2) : '';
-  // QR estático local: txid "62070503***" (Tag 62.05 = "***"), padrço BACEN/EMVCo.
+  // QR estǭtico local: txid "62070503***" (Tag 62.05 = "***"), padrǜo BACEN/EMVCo.
   const txidSeguro = normalizarTxid(txid, { estaticoLocal });
 
   // Tag 26 (Merchant Account Information): GUI + chave Pix.
@@ -391,7 +391,7 @@ function gerarPixCopiaEColaBrCode({ chavePix, valor, descricao, nomeRecebedor, c
 
   let payload = '';
   payload += emvCampo('00', '01'); // Payload Format Indicator
-  // QR estático local: Tag 01 = "11" (010211).
+  // QR estǭtico local: Tag 01 = "11" (010211).
   const poi = String(pointOfInitiationMethod || (estaticoLocal ? '11' : '')).trim();
   if (poi === '11' || poi === '12') payload += emvCampo('01', poi);
   payload += emvCampo('26', mai);
@@ -401,10 +401,10 @@ function gerarPixCopiaEColaBrCode({ chavePix, valor, descricao, nomeRecebedor, c
   payload += emvCampo('58', 'BR');
   payload += emvCampo('59', nome);
   payload += emvCampo('60', cidade);
-  payload += emvCampo('62', emvCampo('05', txidSeguro)); // Tag 62.05: "***" no estático local
+  payload += emvCampo('62', emvCampo('05', txidSeguro)); // Tag 62.05: "***" no estǭtico local
   payload += '6304'; // CRC placeholder
 
-  // CRC16-CCITT (0x1021, init 0xFFFF, 4 hex maiúsculos) sobre <payload_completo>6304
+  // CRC16-CCITT (0x1021, init 0xFFFF, 4 hex maiǧsculos) sobre <payload_completo>6304
   const crc = calcularCrc16Ccitt(payload);
   const brCode = payload + crc;
   return validarBrCodePix(brCode) ? brCode : null;
@@ -426,19 +426,6 @@ function statusCobrancaConcluido(status) {
 
 function statusPagamentoConfirmado(status) {
   return STATUS_PAGAMENTO_CONFIRMADO_PLUGGY.has(normalizarStatusPluggy(status));
-}
-
-function statusCobrancaExpirada(status) {
-  return normalizarStatusPluggy(status) === 'EXPIRED';
-}
-
-export function mapearStatusCobrancaParaExibicao(status, concluidoEm = null) {
-  const s = normalizarStatusPluggy(status);
-  if (statusPagamentoConfirmado(s) || (concluidoEm && !statusCobrancaExpirada(s))) return 'PAGO';
-  if (statusCobrancaExpirada(s)) return 'EXPIRADO';
-  if (STATUS_TERMINAL_NAO_CONFIRMADO_PLUGGY.has(s) || STATUS_ESTORNO_PLUGGY.has(s)) return s ? s : 'CRIADA';
-  if (!s) return 'CRIADA';
-  return 'AGUARDANDO_PAGAMENTO';
 }
 
 function valorMonetarioIgual(a, b) {
@@ -482,91 +469,6 @@ function avaliarConfirmacaoFinanceiraPluggy({ pluggyReq, existente, idEsperado }
     divergencias,
     motivoNaoConfirmado: confirmado ? null : (divergencias[0] || (statusPagamentoConfirmado(status) ? 'nao_comprovado' : 'status_nao_confirmado')),
   };
-}
-
-function normalizarTextoBusca(s) {
-  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-}
-
-async function localizarTransacaoPixCorrespondente(cobranca) {
-  // Criterio seguro (sem falso positivo): valor identico, PIX credito, janela temporal
-  // apos criacao da cobranca, e match unico nao ambiguo.
-  const valor = Number(cobranca?.valor);
-  const criadoEm = String(cobranca?.criado_em || cobranca?.criadoEm || '').trim();
-  if (!Number.isFinite(valor) || valor <= 0 || !criadoEm) return null;
-  const inicio = new Date(new Date(criadoEm).getTime() - 2 * 60 * 1000).toISOString();
-  const fim = new Date(new Date(criadoEm).getTime() + 72 * 60 * 60 * 1000).toISOString();
-
-  const candidatos = await all(
-    `SELECT id, account_id, tipo_conta, data, descricao, valor, categoria, metodo_pagamento
-       FROM transacoes
-      WHERE valor > 0
-        AND datetime(data) >= datetime(?)
-        AND datetime(data) <= datetime(?)
-      ORDER BY datetime(data) ASC`,
-    [inicio, fim]
-  );
-
-  const compativeis = (candidatos || []).filter((tx) => {
-    if (!valorMonetarioIgual(tx.valor, valor)) return false;
-    const metodo = normalizarTextoBusca(tx.metodo_pagamento);
-    const cat = normalizarTextoBusca(tx.categoria);
-    const desc = normalizarTextoBusca(tx.descricao);
-    const ehPix = metodo.includes('PIX') || cat.includes('PIX') || desc.includes('PIX');
-    return ehPix;
-  });
-
-  if (compativeis.length !== 1) return null; // ambiguo ou ausente: nao confirma
-  const tx = compativeis[0];
-
-  // Evita reutilizar a mesma transacao para outra cobranca de mesmo valor/janela.
-  const outras = await all(
-    `SELECT id, valor, criado_em, status, concluido_em, status_confirmacao_financeira, confirmacao_fonte
-       FROM cobrancas_pix
-      WHERE id <> ?`,
-    [String(cobranca.id)]
-  );
-  const conflito = (outras || []).some((o) => {
-    const fonte = String(o.confirmacao_fonte || '');
-    if (fonte.includes(`TRANSACAO_LOCAL:${tx.id}`)) return true;
-    if (String(o.status_confirmacao_financeira || '').toUpperCase() === 'CONFIRMADO' && valorMonetarioIgual(o.valor, valor)) {
-      const oCriado = new Date(o.criado_em || 0).getTime();
-      const cCriado = new Date(criadoEm).getTime();
-      const txData = new Date(tx.data || 0).getTime();
-      // mesma transacao poderia plausivelmente confirmar outra cobranca: ambiguidade
-      if (Math.abs(oCriado - cCriado) < 72 * 60 * 60 * 1000 && txData >= Math.min(oCriado, cCriado) - 2 * 60 * 1000) return true;
-    }
-    return false;
-  });
-  if (conflito) return null;
-
-  return tx;
-}
-
-async function reconciliarCobrancaComTransacoesLocais(cobranca) {
-  if (!cobranca?.id) return null;
-  const status = normalizarStatusPluggy(cobranca.status);
-  if (statusPagamentoConfirmado(status) || statusCobrancaExpirada(status)) return null;
-  if (String(cobranca.status_confirmacao_financeira || '').toUpperCase() === 'CONFIRMADO') return null;
-
-  const tx = await localizarTransacaoPixCorrespondente(cobranca);
-  if (!tx) return null;
-
-  const confirmadoEm = String(tx.data || new Date().toISOString());
-  const agoraIso = new Date().toISOString();
-  await salvarCobrancaRecebimentoPixNoBanco({
-    id: String(cobranca.id),
-    status: 'COMPLETED',
-    statusConfirmacaoFinanceira: 'CONFIRMADO',
-    confirmadoEm,
-    confirmacaoFonte: `TRANSACAO_LOCAL:${tx.id}`,
-    concluidoEm: confirmadoEm,
-    atualizadoEm: agoraIso,
-    criadoEm: cobranca.criado_em || cobranca.criadoEm || agoraIso,
-    payloadJson: cobranca.payload_json || undefined,
-  }, { permitirRegressaoStatus: false });
-
-  return await obterCobrancaRecebimentoPixPorId(String(cobranca.id));
 }
 
 function limparTextoSeguro(valor) {
@@ -810,7 +712,7 @@ export async function criarCobrancaRecebimentoPixBancoInter({ valor, descricao, 
         descricao: normalizada.descricao,
         nomeRecebedor: banco.nome_titular || 'RECEBEDOR',
         cidadeRecebedor: banco.cidade_recebedor || 'SAO PAULO',
-        txid: '***', // QR estático local (sem cobrança dinâmica Pix PSP)
+        txid: '***', // QR estǭtico local (sem cobrança dinâmica Pix PSP)
         pointOfInitiationMethod: '11',
         estaticoLocal: true,
       });
@@ -858,11 +760,9 @@ export async function criarCobrancaRecebimentoPixBancoInter({ valor, descricao, 
     concluidoEm,
   });
 
-  const statusExibicao = mapearStatusCobrancaParaExibicao(normalizada.status, concluidoEm);
   return {
     id: normalizada.id,
     status: normalizada.status,
-    statusExibicao,
     linkPagamento: normalizada.linkPagamento,
     qrCodePix: normalizada.qrCodePix,
     pixCopiaECola: normalizada.pixCopiaECola,
@@ -886,7 +786,7 @@ export async function criarCobrancaRecebimentoPixBancoInter({ valor, descricao, 
 */
 export async function atualizarStatusCobrancaRecebimentoPixBancoInter(idCobranca) {
   const id = String(idCobranca || '').trim();
-  if (!id) throw criarErroSeguro('ID da cobran��a de recebimento Pix é obrigat��rio.', 400);
+  if (!id) throw criarErroSeguro('ID da cobrança de recebimento Pix é obrigatório.', 400);
 
   const apiKey = await autenticarPluggyPagamentos();
   const dados = await chamarApiPluggy(`/payments/requests/${encodeURIComponent(id)}`, {
@@ -898,39 +798,23 @@ export async function atualizarStatusCobrancaRecebimentoPixBancoInter(idCobranca
   const normalizada = normalizarCobrancaRecebimentoPix(dados, existente);
   const avaliacao = avaliarConfirmacaoFinanceiraPluggy({ pluggyReq: dados, existente: existente || normalizada, idEsperado: id });
   const agoraIso = new Date().toISOString();
-  let concluidoEm = avaliacao.confirmado
+  const concluidoEm = avaliacao.confirmado
     ? obterDataConclusaoCobranca(dados, normalizada.status, existente?.concluido_em || null)
     : (existente?.concluido_em || null);
-  let statusConfirmacaoFinanceira = avaliacao.confirmado ? 'CONFIRMADO' : (STATUS_ESTORNO_PLUGGY.has(avaliacao.status) ? avaliacao.status : (existente?.status_confirmacao_financeira || 'NAO_CONFIRMADO'));
-  let confirmadoEm = avaliacao.confirmado ? (concluidoEm || existente?.confirmado_em || null) : (existente?.confirmado_em || null);
-  let confirmacaoFonte = avaliacao.confirmado ? 'PLUGGY_API' : (existente?.confirmacao_fonte || null);
-
-  // Fallback seguro para BR_CODE_LOCAL/nao confirmado pela Pluggy: reconcilia com transacao PIX local
-  // somente quando houver match unico e nao ambiguo (valor + janela + PIX credito).
-  if (!avaliacao.confirmado && !statusCobrancaExpirada(avaliacao.status)) {
-    const base = { ...(existente || {}), ...normalizada, id, valor: normalizada.valor, criado_em: existente?.criado_em || normalizada.criadoEm };
-    const tx = await localizarTransacaoPixCorrespondente(base).catch(() => null);
-    if (tx) {
-      normalizada.status = 'COMPLETED';
-      statusConfirmacaoFinanceira = 'CONFIRMADO';
-      confirmadoEm = confirmadoEm || String(tx.data || agoraIso);
-      concluidoEm = concluidoEm || String(tx.data || agoraIso);
-      confirmacaoFonte = `TRANSACAO_LOCAL:${tx.id}`;
-    }
-  }
 
   await salvarCobrancaRecebimentoPixNoBanco({
     ...normalizada,
     payloadJson: JSON.stringify(dados ?? {}),
     payloadOrigem: dados,
     origemMeioPagamento: normalizada.origemMeioPagamento,
-    statusConfirmacaoFinanceira,
-    confirmadoEm,
-    confirmacaoFonte,
+    statusConfirmacaoFinanceira: avaliacao.confirmado ? 'CONFIRMADO' : (STATUS_ESTORNO_PLUGGY.has(avaliacao.status) ? avaliacao.status : (existente?.status_confirmacao_financeira || 'NAO_CONFIRMADO')),
+    confirmadoEm: avaliacao.confirmado ? (concluidoEm || existente?.confirmado_em || null) : (existente?.confirmado_em || null),
+    confirmacaoFonte: avaliacao.confirmado ? 'PLUGGY_API' : (existente?.confirmacao_fonte || null),
     criadoEm: existente?.criado_em || agoraIso,
     atualizadoEm: agoraIso,
     concluidoEm,
   });
+
   const temQrOuCopiaCola = Boolean(normalizada.pixCopiaECola || normalizada.qrCodePix);
   const temLinkOficial = Boolean(normalizada.linkPagamento);
   const geradoLocal = ['BR_CODE_LOCAL', 'LEGADO_LOCAL'].includes(String(normalizada.origemMeioPagamento || '').toUpperCase());
@@ -944,7 +828,6 @@ export async function atualizarStatusCobrancaRecebimentoPixBancoInter(idCobranca
   return {
     id: normalizada.id,
     status: normalizada.status,
-    statusExibicao: mapearStatusCobrancaParaExibicao(normalizada.status, concluidoEm),
     linkPagamento: normalizada.linkPagamento,
     qrCodePix: normalizada.qrCodePix,
     pixCopiaECola: normalizada.pixCopiaECola,
@@ -973,10 +856,9 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
   const linhas = await all(
     `
       SELECT id, recipient_id, valor, descricao, status, link_pagamento, qr_code_pix, pix_copia_e_cola, criado_em, atualizado_em, concluido_em, origem_meio_pagamento, payload_json,
-             banco_id, banco_nome, chave_pix_id, chave_pix_apelido, chave_pix_tipo, chave_pix_identificacao,
-             status_confirmacao_financeira, confirmado_em, confirmacao_fonte
+             banco_id, banco_nome, chave_pix_id, chave_pix_apelido, chave_pix_tipo, chave_pix_identificacao
       FROM cobrancas_pix
-      ORDER BY COALESCE(datetime(criado_em), datetime(atualizado_em)) DESC, rowid DESC
+      ORDER BY datetime(criado_em) DESC
       LIMIT ?
     `,
     [limiteSeguro]
@@ -993,18 +875,15 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
       || String(linha.origem_meio_pagamento || '').toUpperCase() === 'LEGADO_LOCAL'
       || payload?.pixCopiaEColaGeradoLocalmente === true;
     let avisoPagamento = null;
-    if (!temQrOuCopiaCola && temLinkOficial) avisoPagamento = 'A Pluggy nço retornou QR Code Pix para esta cobran��a. Use o link oficial de pagamento da Pluggy.';
-    else if (!temQrOuCopiaCola && !temLinkOficial) avisoPagamento = 'Meio de pagamento indispon��vel para esta cobran��a.';
+    if (!temQrOuCopiaCola && temLinkOficial) avisoPagamento = 'A Pluggy não retornou QR Code Pix para esta cobrança. Use o link oficial de pagamento da Pluggy.';
+    else if (!temQrOuCopiaCola && !temLinkOficial) avisoPagamento = 'Meio de pagamento indisponível para esta cobrança.';
 
-    const status = linha.status;
-    const concluidoEm = linha.concluido_em || linha.confirmado_em || null;
     return {
       id: linha.id,
       recipientId: linha.recipient_id,
       valor: Number(linha.valor),
       descricao: linha.descricao,
-      status,
-      statusExibicao: mapearStatusCobrancaParaExibicao(status, concluidoEm),
+      status: linha.status,
       linkPagamento: linha.link_pagamento,
       qrCodePix,
       pixCopiaECola,
@@ -1015,11 +894,11 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
       chavePixUtilizada: linha.chave_pix_id ? { id: linha.chave_pix_id, apelido: linha.chave_pix_apelido, tipo: linha.chave_pix_tipo, chaveMascarada: linha.chave_pix_identificacao } : null,
       criadoEm: linha.criado_em,
       atualizadoEm: linha.atualizado_em,
-      concluidoEm,
-      statusConfirmacaoFinanceira: linha.status_confirmacao_financeira || null,
+      concluidoEm: linha.concluido_em || null,
     };
   });
 }
+
 /*
   FUNÇÃO: sincronizarStatusCobrancasPendentesPixBancoInter
   - Percorre cobranças salvas; se já concluída, não consulta API.
@@ -1027,69 +906,43 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
 */
 export async function sincronizarStatusCobrancasPendentesPixBancoInter() {
   const linhas = await all(
-    `SELECT id, status, concluido_em, status_confirmacao_financeira FROM cobrancas_pix ORDER BY COALESCE(datetime(criado_em), datetime(atualizado_em)) DESC, rowid DESC`
+    `SELECT id, status, concluido_em FROM cobrancas_pix ORDER BY datetime(criado_em) DESC`
   );
 
   let consultadas = 0;
   let jaConcluidas = 0;
   let atualizadas = 0;
-  let reconciliadas = 0;
   const erros = [];
 
   for (const linha of linhas) {
-    const confirmado = String(linha.status_confirmacao_financeira || '').toUpperCase() === 'CONFIRMADO';
-    if (statusCobrancaConcluido(linha.status) || linha.concluido_em || confirmado) {
+    if (statusCobrancaConcluido(linha.status) || linha.concluido_em) {
       jaConcluidas += 1;
       continue;
     }
     try {
-      const antes = await get('SELECT status, concluido_em, status_confirmacao_financeira FROM cobrancas_pix WHERE id = ? LIMIT 1', [linha.id]);
       await atualizarStatusCobrancaRecebimentoPixBancoInter(linha.id);
-      const depois = await get('SELECT status, concluido_em, status_confirmacao_financeira, confirmacao_fonte FROM cobrancas_pix WHERE id = ? LIMIT 1', [linha.id]);
       consultadas += 1;
-      const mudou = String(antes?.status||'') !== String(depois?.status||'') || String(antes?.concluido_em||'') !== String(depois?.concluido_em||'') || String(antes?.status_confirmacao_financeira||'') !== String(depois?.status_confirmacao_financeira||'');
-      if (mudou) atualizadas += 1;
-      if (String(depois?.confirmacao_fonte || '').startsWith('TRANSACAO_LOCAL:')) reconciliadas += 1;
+      atualizadas += 1;
     } catch (erro) {
       consultadas += 1;
-      erros.push({ id: linha.id, mensagem: erro?.message || 'Falha ao atualizar cobran��a.' });
+      erros.push({ id: linha.id, mensagem: erro?.message || 'Falha ao atualizar cobrança.' });
     }
   }
 
-  return { total: linhas.length, consultadas, jaConcluidas, atualizadas, reconciliadas, erros };
+  return { total: linhas.length, consultadas, jaConcluidas, atualizadas, erros };
 }
+
 /*
   FUNÇÃO: gerarCobrancaRecebimentoPixComAtualizacaoInteligente
   - Antes de criar nova cobrança, atualiza apenas pendentes.
   - Depois cria a cobrança e retorna o resumo da sincronização.
 */
 export async function gerarCobrancaRecebimentoPixComAtualizacaoInteligente(dados) {
-  // Sincronizacao best-effort: nao deve impedir a criacao da cobranca (ex.: erro externo na Pluggy).
-  let sincronizacao = { ok: false, pulada: true };
-  try {
-    sincronizacao = await sincronizarStatusCobrancasPendentesPixBancoInter();
-  } catch (e) {
-    console.warn('[pix] sincronizacao previa falhou (best-effort):', e?.message || e);
-    sincronizacao = { ok: false, erro: 'sincronizacao_indisponivel' };
-  }
+  const sincronizacao = await sincronizarStatusCobrancasPendentesPixBancoInter();
   const cobranca = await criarCobrancaRecebimentoPixBancoInter(dados);
   return { cobranca, sincronizacao };
 }
 
-export async function obterCobrancaRecebimentoPixPorId(idCobranca) {
-  const id = String(idCobranca || '').trim();
-  if (!id) throw criarErroSeguro('ID da cobran��a de recebimento Pix é obrigat��rio.', 400);
-  const linha = await get(
-    `SELECT id, recipient_id, valor, descricao, status, link_pagamento, qr_code_pix, pix_copia_e_cola, criado_em, atualizado_em, concluido_em, origem_meio_pagamento, payload_json,
-            banco_id, banco_nome, chave_pix_id, chave_pix_apelido, chave_pix_tipo, chave_pix_identificacao,
-            status_confirmacao_financeira, confirmado_em, confirmacao_fonte
-     FROM cobrancas_pix WHERE id = ? LIMIT 1`,
-    [id]
-  );
-  if (!linha) throw criarErroSeguro('Cobran��a nço encontrada.', 404);
-  const lista = await listarCobrancasRecebimentoPixBancoInter(100);
-  return lista.find((c) => c.id === id) || null;
-}
 // Aliases de compatibilidade (nomes antigos) para não quebrar imports existentes.
 export const criarCobrancaPixBancoInter = criarCobrancaRecebimentoPixBancoInter;
 export const atualizarStatusCobrancaPixBancoInter = atualizarStatusCobrancaRecebimentoPixBancoInter;
